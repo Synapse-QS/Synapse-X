@@ -50,7 +50,7 @@ jobs:
   build:
     name: 🔨 Build APKs
     # Keep integration builds independent of the Blacksmith runner.
-    runs-on: ${{ vars.IS_USING_HOSTED_RUNNERS == 'true' && 'self-hosted' || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     # contents:write is used at most once per run, by "Commit AI repairs", and only after the
     # release build and the release verification both passed. Nothing else needs write access,
     # and no other step receives a token that could use it.
@@ -233,7 +233,7 @@ jobs:
 
   aggregateAndSend:
     name: 📣 Send APKs to Telegram
-    runs-on: ${{ vars.IS_USING_HOSTED_RUNNERS == 'true' && 'self-hosted' || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     needs: build
     steps:
       - name: 🛎️ Checkout
