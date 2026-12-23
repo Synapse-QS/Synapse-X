@@ -30,10 +30,11 @@ async function rest(path: string, init: RequestInit = {}) {
 }
 
 async function log(event: string, data: Record<string, unknown>) {
-  await rest("syra_trigger_log", {
+  const r = await rest("syra_trigger_log", {
     method: "POST",
     body: JSON.stringify({ event, data }),
   });
+  return r.status;
 }
 
 async function alreadyHandled(sourceId: string): Promise<boolean> {
@@ -58,18 +59,32 @@ async function askGemini(userText: string, context: string): Promise<string> {
     `user wrote in (Egyptian Arabic, Fusha, or English). Be warm, helpful ` +
     `and concise: at most 3 short sentences, no hashtags, no @mentions. ` +
     `Context: ${context}\nUser said: ${userText}`;
-  const r = await fetch(
-    "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent",
-    {
+  const body = JSON.stringify({
+    contents: [{ parts: [{ text: prompt }] }],
+    generationConfig: { maxOutputTokens: 300, temperature: 0.8 },
+  });
+  // AI Studio keys accept x-goog-api-key; some keys only accept ?key= or
+  // Bearer. Try each once and surface Google's error text in the log.
+  const attempts: Array<[string, Record<string, string>]> = [
+    ["https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent",
+      { "x-goog-api-key": GEMINI_KEY }],
+    [`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${GEMINI_KEY}`,
+      {}],
+    ["https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent",
+      { Authorization: `Bearer ${GEMINI_KEY}` }],
+  ];
+  let r: Response | null = null;
+  let errText = "";
+  for (const [url, extra] of attempts) {
+    r = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_KEY },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { maxOutputTokens: 300, temperature: 0.8 },
-      }),
-    },
-  );
-  if (!r.ok) throw new Error(`gemini ${r.status}`);
+      headers: { "Content-Type": "application/json", ...extra },
+      body,
+    });
+    if (r.ok) break;
+    errText = (await r.text()).slice(0, 300);
+  }
+  if (!r || !r.ok) throw new Error(`gemini ${r?.status}: ${errText}`);
   const j = await r.json();
   const text = j?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
   if (!text) throw new Error("gemini empty");
@@ -194,7 +209,7 @@ Deno.serve(async (req) => {
       { source_id: rec.id, user_id: userId, table, status: res.status });
     return done({ ok: res.status < 300, status: res.status });
   } catch (e) {
-    await log("error", { message: String(e).slice(0, 300) }).catch(() => {});
-    return done({ ok: false, error: String(e).slice(0, 200) });
+    const ls = await log("error", { message: String(e).slice(0, 300) }).catch(() => -1);
+    return done({ ok: false, error: String(e).slice(0, 300), log_status: ls });
   }
 });

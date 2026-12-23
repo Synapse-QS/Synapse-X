@@ -39,3 +39,10 @@ begin
       'POST', hdrs, '{}', '10000');
   end if;
 end $$;
+
+-- Edge Function (service_role) must write/read the trigger log via PostgREST.
+grant select, insert, update, delete on public.syra_trigger_log to service_role;
+grant select, insert on public.syra_trigger_log to authenticated;
+drop policy if exists syra_log_service_all on public.syra_trigger_log;
+create policy syra_log_service_all on public.syra_trigger_log
+  for all to service_role using (true) with check (true);
