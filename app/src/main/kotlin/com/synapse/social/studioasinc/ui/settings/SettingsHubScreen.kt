@@ -44,6 +44,7 @@ fun SettingsHubScreen(
     val searchResults by viewModel.searchResults.collectAsState()
     val heroCards by viewModel.heroCards.collectAsState()
     val unreadCategoryIds by viewModel.unreadCategoryIds.collectAsState()
+    val isAdmin by viewModel.isAdmin.collectAsState()
 
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
@@ -100,6 +101,28 @@ fun SettingsHubScreen(
                                     email = profile.email,
                                     avatarUrl = profile.avatarUrl
                                 )
+                            }
+                        }
+
+                        if (isAdmin) {
+                            item {
+                                Card(
+                                    modifier = Modifier.fillMaxWidth().clickable {
+                                        onNavigateToCategory(SettingsDestination.Admin)
+                                    }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(Spacing.space16),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(Icons.Filled.AdminPanelSettings, contentDescription = null)
+                                        Spacer(modifier = Modifier.width(Spacing.space12))
+                                        Column {
+                                            Text(stringResource(R.string.admin_title), style = MaterialTheme.typography.titleMedium)
+                                            Text(stringResource(R.string.admin_entry_subtitle), style = MaterialTheme.typography.bodySmall)
+                                        }
+                                    }
+                                }
                             }
                         }
 

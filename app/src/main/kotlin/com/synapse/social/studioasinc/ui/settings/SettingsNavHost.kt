@@ -74,6 +74,11 @@ fun SettingsNavHost(
             )
         }
 
+        composable(route = SettingsDestination.ROUTE_ADMIN) {
+            val viewModel: AdminViewModel = hiltViewModel()
+            AdminScreen(viewModel = viewModel, onBackClick = { navController.popBackStack() })
+        }
+
         composable(route = SettingsDestination.ROUTE_CHAT_SETTINGS) {
             val viewModel: ChatSettingsViewModel = hiltViewModel()
             ChatSettingsScreen(

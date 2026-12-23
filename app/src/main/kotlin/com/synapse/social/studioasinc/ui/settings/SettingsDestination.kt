@@ -67,6 +67,8 @@ sealed class SettingsDestination(val route: String) {
 
     object Flags : SettingsDestination(ROUTE_FLAGS)
 
+    object Admin : SettingsDestination(ROUTE_ADMIN)
+
     object Font : SettingsDestination(ROUTE_FONT)
 
     object ScheduledPosts : SettingsDestination(ROUTE_SCHEDULED_POSTS)
@@ -125,6 +127,7 @@ sealed class SettingsDestination(val route: String) {
         const val ROUTE_CHAT_SETTINGS = "settings_chat_settings"
         const val ROUTE_CHAT_FOLDERS = "settings_chat_folders"
         const val ROUTE_FLAGS = "settings_flags"
+        const val ROUTE_ADMIN = "settings_admin"
         const val ROUTE_FONT = "settings_font"
         const val ROUTE_SCHEDULED_POSTS = "settings_scheduled_posts"
         const val ROUTE_PRIVACY_LAST_SEEN = "settings_privacy_last_seen"

@@ -2574,4 +2574,19 @@ Please explain the following message from %3$s in detail, considering the contex
 
     <!-- Welcome links -->
 
+    <string name="admin_title">Admin</string>
+    <string name="admin_not_authorized">This section is for admins only.</string>
+    <string name="admin_syra_title">Syra</string>
+    <string name="admin_syra_stats">Triggers: %1$d · Replied: %2$d · Failed: %3$d</string>
+    <string name="admin_search_users">Search users</string>
+    <string name="admin_users_title">Users</string>
+    <string name="admin_reports_title">Reports</string>
+    <string name="admin_no_reports">No reports.</string>
+    <string name="admin_flag_verified">Verified</string>
+    <string name="admin_flag_premium">Premium</string>
+    <string name="admin_flag_admin">Admin</string>
+    <string name="admin_flag_banned">Banned</string>
+    <string name="admin_delete_post">Delete post</string>
+    <string name="admin_dismiss_report">Dismiss</string>
+    <string name="admin_entry_subtitle">Users, reports and Syra</string>
 </resources>

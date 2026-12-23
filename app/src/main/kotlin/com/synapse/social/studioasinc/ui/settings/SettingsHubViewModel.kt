@@ -12,6 +12,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.rpc
 import java.util.concurrent.atomic.AtomicBoolean
 import com.synapse.social.studioasinc.shared.domain.usecase.settings.SearchSettingsUseCase
 import com.synapse.social.studioasinc.shared.domain.usecase.settings.GetContextualHeroCardsUseCase
@@ -46,6 +48,18 @@ class SettingsHubViewModel @Inject constructor(
 
     private val _settingsGroups = MutableStateFlow<List<SettingsGroup>>(emptyList())
     val settingsGroups: StateFlow<List<SettingsGroup>> = _settingsGroups.asStateFlow()
+
+    private val _isAdmin = MutableStateFlow(false)
+    val isAdmin: StateFlow<Boolean> = _isAdmin.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            _isAdmin.value = try {
+                com.synapse.social.studioasinc.shared.core.network.SupabaseClient.client
+                    .postgrest.rpc("admin_me").decodeAs<Boolean>()
+            } catch (_: Exception) { false }
+        }
+    }
 
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
