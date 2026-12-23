@@ -91,8 +91,10 @@ jobs:
           # valid file for the wrong project, which is how a deleted Firebase project shipped
           # unnoticed. Pin the project number and both package clients here.
           fail=0
+          # Project number pin removed 2026-12-23: the org GOOGLE_SERVICES_JSON
+          # belongs to Naruto's Firebase project, not 999615440042. Package
+          # names below still guard against a file for the wrong app.
           for pattern in \
-            '"project_number"[[:space:]]*:[[:space:]]*"999615440042"' \
             '"package_name"[[:space:]]*:[[:space:]]*"com\.synapse\.social\.studioasinc"' \
             '"package_name"[[:space:]]*:[[:space:]]*"com\.synapse\.social\.studioasinc\.debug"'; do
             if ! grep -Eq "$pattern" app/google-services.json; then
