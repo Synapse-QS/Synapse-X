@@ -340,6 +340,15 @@ class PostDetailViewModel @Inject constructor(
 
     fun addComment(content: String, mediaUri: Uri? = null) {
         val postId = currentPostId ?: return
+        // X-style: comments off => only the post author may comment (server enforces too).
+        val rootPost = _uiState.value.post?.post
+        if (rootPost?.postDisableReplies == "true" &&
+            _uiState.value.currentUserId != rootPost.authorUid &&
+            _uiState.value.editingComment == null
+        ) {
+            _uiState.update { it.copy(commentError = "comments_disabled") }
+            return
+        }
         val parentId = _uiState.value.replyToComment?.id
         // Atomically check-and-set the guard inside a single _uiState.update to prevent
         // TOCTOU races where two rapid taps both pass a separate check before either sets the flag.

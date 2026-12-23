@@ -174,7 +174,7 @@ internal class ChatGroupDataSource(private val client: SupabaseClientLib) {
             .decodeList<GroupInvitePreviewDto>().firstOrNull()?.let { dto ->
                 GroupInvitePreview(
                     chatId = dto.chatId,
-                    name = dto.name,
+                    name = dto.name.orEmpty(),
                     description = dto.description,
                     avatarUrl = dto.avatarUrl,
                     requireJoinApproval = dto.requireJoinApproval,

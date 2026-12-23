@@ -92,7 +92,7 @@ fun GroupInviteScreen(
                     ) {
                         Column(Modifier.padding(Spacing.space24), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.space12)) {
                             Icon(Icons.Filled.Group, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(Spacing.space48))
-                            Text(preview.name, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+                            Text(preview.name.ifBlank { stringResource(R.string.group_invite_preview_title) }, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
                             preview.description?.takeIf { it.isNotBlank() }?.let {
                                 Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                             }

@@ -80,7 +80,9 @@ class SubmitPostUseCase @Inject constructor(
             }
 
             requests.forEachIndexed { index, request ->
-                val postId = "${kotlin.random.Random.nextLong().toULong().toString(16)}-${kotlin.random.Random.nextLong().toULong().toString(16)}"
+                // Edit mode must keep the original id, otherwise editing inserts a duplicate.
+                val postId = if (request.isEditMode && !request.editPostId.isNullOrBlank()) request.editPostId
+                    else "${kotlin.random.Random.nextLong().toULong().toString(16)}-${kotlin.random.Random.nextLong().toULong().toString(16)}"
                 val mediaItems = allMediaResults.find { it.first == index }?.second ?: emptyList<MediaItem>()
 
                 val postType = when {
@@ -132,8 +134,13 @@ class SubmitPostUseCase @Inject constructor(
                 previousPostId = postId
             }
 
-            // Step 3: Batch create posts
-            val result = postRepository.createPosts(postsToCreate)
+            // Step 3: Edit updates in place; otherwise batch create.
+            val editRequest = requests.firstOrNull { it.isEditMode && !it.editPostId.isNullOrBlank() }
+            val result = if (editRequest != null) {
+                postRepository.updatePost(postsToCreate.first()).map { listOf(it) }
+            } else {
+                postRepository.createPosts(postsToCreate)
+            }
             onProgress(1.0f)
             result
         } catch (e: Exception) {

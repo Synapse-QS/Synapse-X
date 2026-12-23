@@ -310,7 +310,7 @@ internal class PostCrudHelper(
 
     private val POST_UPDATE_ALLOWLIST = setOf(
         "post_text", "post_type", "has_poll", "poll_question", "poll_options",
-        "media_items", "thumbnail_url", "location", "is_public", "allow_comments"
+        "media_items", "thumbnail_url", "location", "is_public", "post_disable_comments"
     )
 
     suspend fun updatePost(postId: String, updates: Map<String, Any?>): Result<Post> = withContext(Dispatchers.IO) {
@@ -395,12 +395,12 @@ internal class PostCrudHelper(
             }.decodeSingleOrNull<JsonObject>()
 
             val currentStr = post?.get("post_disable_comments")?.let { if (it is JsonPrimitive) it else null }?.contentOrNull
-            val currentBool = currentStr == "true"
-            val newStr = if (currentBool) "false" else "true"
-
-            client.from("posts").update(mapOf("post_disable_comments" to newStr)) {
-                filter { eq("id", postId) }
-            }
+            val disabled = currentStr != "true"
+            // Owner-only atomic RPC; server trigger enforces owner-only commenting when off.
+            client.postgrest.rpc("set_post_comments_disabled", buildJsonObject {
+                put("p_post_id", postId)
+                put("p_disabled", disabled)
+            })
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e

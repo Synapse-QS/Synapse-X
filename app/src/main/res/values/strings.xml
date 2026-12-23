@@ -194,6 +194,7 @@
     <string name="disable_saving_to_favorites_subtitle">Users won\'t be able to save this post to their favorites.</string>
     <string name="disable_comments">Disable comments</string>
     <string name="disable_comments_subtitle">No one will be able to comment on this post.</string>
+    <string name="comments_turned_off">Comments are turned off for this post. Only the author can comment.</string>
     <string name="use_url">Use Url</string>
     <string name="profile_image_url">Profile Image Url</string>
     <string name="profile_cover_image_url">Cover Image Url</string>
@@ -1288,7 +1289,7 @@ Please explain the following message from %3$s in detail, considering the contex
     <string name="error_cannot_open_link">Cannot open link</string>
     <string name="default_user_name">User</string>
     <!-- Post Detail Screen -->
-    <string name="share_post_synapse_text">Check out this post on Synapse: synapse://post/%1$s</string>
+    <string name="share_post_synapse_text">Check out this post on Synapse: https://synapse.deltadev.me/post/%1$s</string>
     <string name="toast_comment_copied">Comment copied</string>
     <string name="title_share_comment">Share Comment</string>
     <string name="title_post_detail">Post</string>

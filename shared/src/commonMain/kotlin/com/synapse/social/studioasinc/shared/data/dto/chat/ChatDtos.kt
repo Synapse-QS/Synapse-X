@@ -204,7 +204,8 @@ data class GroupInviteCodeDto(
 @Serializable
 data class GroupInvitePreviewDto(
     @SerialName("chat_id") val chatId: String,
-    val name: String,
+    // Encrypted groups have plaintext name = null; preview must tolerate it.
+    val name: String? = null,
     val description: String? = null,
     @SerialName("avatar_url") val avatarUrl: String? = null,
     @SerialName("require_join_approval") val requireJoinApproval: Boolean = true,
@@ -225,7 +226,10 @@ data class ChatInboxSummaryDto(
     @SerialName("is_muted") val isMuted: Boolean = false,
     @SerialName("last_message") val lastMessage: MessageDto? = null,
     @SerialName("unread_count") val unreadCount: Long = 0,
+    // Server RPC returns these jsonb columns as text; tolerate raw object shape too.
+    @Serializable(with = AnyMetadataStringSerializer::class)
     @SerialName("enc_name") val encName: String? = null,
+    @Serializable(with = AnyMetadataStringSerializer::class)
     @SerialName("enc_avatar_url") val encAvatarUrl: String? = null,
     /** Chat-level timestamp so message-less conversations (new groups) still date correctly. */
     @SerialName("chat_created_at") val chatCreatedAt: String? = null

@@ -23,6 +23,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextAlign
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
@@ -668,7 +669,18 @@ private fun PostDetailBottomBar(
                 onCancel = onCancelEdit
             )
         }
-        CommentInput(
+        val rootPost = uiState.post?.post
+        val commentsOffForViewer = rootPost?.postDisableReplies == "true" &&
+            uiState.currentUserId != rootPost.authorUid && uiState.editingComment == null
+        if (commentsOffForViewer) {
+            Text(
+                text = stringResource(R.string.comments_turned_off),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(Spacing.space16)
+            )
+        } else CommentInput(
             text = commentText,
             onTextChange = onCommentTextChange,
             isSending = commentIsSending,

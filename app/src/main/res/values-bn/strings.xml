@@ -1006,7 +1006,7 @@
     <string name="error_invalid_link_scheme">অকার্যকর লিঙ্ক স্কিম</string>
     <string name="error_cannot_open_link">লিঙ্কটি খোলা যাচ্ছে না</string>
     <string name="default_user_name">ব্যবহারকারী</string>
-    <string name="share_post_synapse_text">সাইন্যপসে এই পোস্টটি দেখুন: synapse://post/%1$s</string>
+    <string name="share_post_synapse_text">সাইন্যপসে এই পোস্টটি দেখুন: https://synapse.deltadev.me/post/%1$s</string>
     <string name="toast_comment_copied">মন্তব্য কপি করা হয়েছে</string>
     <string name="title_share_comment">মন্তব্য শেয়ার করুন</string>
     <string name="title_post_detail">পোস্ট</string>

@@ -15,7 +15,7 @@ object PostShareUtils {
      * This is the [DeepLink] `synapse://post/{postId}` destination that `MainActivity` registers,
      * so the copied link always identifies that exact post.
      */
-    fun getPostLink(postId: String): String = DeepLink.post(postId)
+    fun getPostLink(postId: String): String = "https://synapse.deltadev.me/post/$postId"
 
     fun getPostShareText(context: Context, postId: String): String {
         return context.getString(R.string.share_post_synapse_text, postId)
