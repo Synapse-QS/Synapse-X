@@ -106,7 +106,7 @@ struct HomeView: View {
             }
             .sheet(item: $postToShare) { post in
                 ShareLink(
-                    item: "https://synapse.app/posts/\(post.id)",
+                    item: "https://synapse.deltadev.me/posts/\(post.id)",
                     message: Text(post.postText ?? ""),
                     subject: Text("Shared post")
                 )

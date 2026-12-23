@@ -36,6 +36,10 @@ class SupabaseAuthenticationService(
 
     private val allowedRedirectUrls = setOf(
         "synapse://login",
+        // Canonical domain (2026-12-23)
+        "https://synapse.deltadev.me",
+        "https://synapse.deltadev.me/home",
+        // Legacy hosts kept only so old links/emails still land in the app
         "https://socialsynapse.vercel.app",
         "https://synapsesocial.vercel.app",
         "https://www.synapse.com/auth"

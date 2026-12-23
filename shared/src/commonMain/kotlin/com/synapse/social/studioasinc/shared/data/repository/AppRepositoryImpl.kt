@@ -11,7 +11,7 @@ class AppRepositoryImpl(
 ) : AppRepository {
     override suspend fun getAppUpdateInfo(): Result<AppUpdateInfo> {
         return try {
-            val response: AppUpdateInfo = httpClient.get("https://pastebin.com/raw/sQuaciVv").body()
+            val response: AppUpdateInfo = httpClient.get("https://synapse.deltadev.me/app-update.json").body()
             Result.success(response)
         } catch (e: Exception) {
             Result.failure(e)

@@ -39,7 +39,7 @@ const Terms = () => {
                     body: (
                         <>
                             <p>
-                                We operate synapse.app as a public service under these terms and the{" "}
+                                We operate synapse.deltadev.me as a public service under these terms and the{" "}
                                 <Link href="/privacy" className="text-foreground underline underline-offset-4">
                                     privacy policy
                                 </Link>

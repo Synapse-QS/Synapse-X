@@ -206,11 +206,20 @@
 			android:windowSoftInputMode="adjustResize"
 			android:exported="true">
 			<!-- The single app-link for the whole product. OAuth, magic links and email confirmation
-			     all return to https://synapsesocial.vercel.app/home; every other host that used to be
+			     all return to https://synapse.deltadev.me/home; every other host that used to be
 			     registered here (synapse://login, socialsynapse.vercel.app, www.synapse.com/auth,
 			     synapseofficial.vercel.app) has been retired. Android only routes a link to this app when
 			     the host serves an assetlinks.json containing this package and its signing certificate
 			     SHA-256, so autoVerify is load-bearing rather than decorative. -->
+			<intent-filter android:autoVerify="true">
+				<action android:name="android.intent.action.VIEW" />
+				<category android:name="android.intent.category.DEFAULT" />
+				<category android:name="android.intent.category.BROWSABLE" />
+				<data android:scheme="https" android:host="synapse.deltadev.me" android:pathPrefix="/home" />
+				<data android:scheme="https" android:host="synapse.deltadev.me" android:pathPrefix="/profile/" />
+				<data android:scheme="https" android:host="synapse.deltadev.me" android:pathPrefix="/posts/" />
+			</intent-filter>
+			<!-- Legacy host, kept so old auth emails/links still open the app. -->
 			<intent-filter android:autoVerify="true">
 				<action android:name="android.intent.action.VIEW" />
 				<category android:name="android.intent.category.DEFAULT" />
@@ -348,6 +357,13 @@
 			     project website the rest of the app already links to - the one host that serves an
 			     assetlinks.json naming this package, which is what makes Android hand the link to
 			     this activity instead of a browser. Keep it in step with SynapseConfig.APP_WEBSITE_URL. -->
+			<intent-filter android:autoVerify="true">
+				<action android:name="android.intent.action.VIEW" />
+				<category android:name="android.intent.category.DEFAULT" />
+				<category android:name="android.intent.category.BROWSABLE" />
+				<data android:scheme="https" android:host="synapse.deltadev.me" android:pathPrefix="/g/" />
+			</intent-filter>
+			<!-- Legacy invite host, kept so old invite links still open the app. -->
 			<intent-filter android:autoVerify="true">
 				<action android:name="android.intent.action.VIEW" />
 				<category android:name="android.intent.category.DEFAULT" />

@@ -35,7 +35,7 @@ const Privacy = () => {
                                 items={[
                                     <>
                                         <strong className="text-foreground">Hosted network.</strong> We run
-                                        the node at synapse.app and act as the data controller for the
+                                        the node at synapse.deltadev.me and act as the data controller for the
                                         information described below.
                                     </>,
                                     <>

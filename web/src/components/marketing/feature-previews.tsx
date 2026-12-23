@@ -164,7 +164,7 @@ export const SyncPreview = () => (
 export const ApiPreview = () => (
     <div className={cn(panel, "p-4 md:p-6")}>
         <div className="flex items-center gap-2 border-b border-border/60 pb-3 text-xs text-muted-foreground">
-            <WebhookIcon className="size-3.5 text-cyan-300" /> api.synapse.app/v1
+            <WebhookIcon className="size-3.5 text-cyan-300" /> api.synapse.deltadev.me/v1
             <span className="ml-auto flex items-center gap-1.5 text-[11px]">
                 <WrenchIcon className="size-3.5" /> OpenAPI published per release
             </span>

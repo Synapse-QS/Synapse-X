@@ -15,7 +15,7 @@ const ApiPage = () => (
         title="An API, not an afterthought"
         description="The protocol is public, the OpenAPI spec ships with every release, and the official clients are built on the same surface you get with a token."
         preview={<ApiPreview />}
-        previewLabel="REST endpoints and a signed webhook payload from api.synapse.app/v1."
+        previewLabel="REST endpoints and a signed webhook payload from api.synapse.deltadev.me/v1."
         capabilities={[
             {
                 title: "REST API with signed webhooks",

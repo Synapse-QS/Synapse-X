@@ -71,7 +71,7 @@ const AppPreview = ({ className }: { className?: string }) => {
                     <span className="size-2.5 rounded-full bg-muted-foreground/40" />
                 </div>
                 <span className="truncate text-xs font-medium text-muted-foreground">
-                    synapse.app
+                    synapse.deltadev.me
                 </span>
                 <span className="ml-auto flex items-center gap-1.5 text-[11px] text-cyan-300/80">
                     <span className="size-1.5 rounded-full bg-cyan-400" />

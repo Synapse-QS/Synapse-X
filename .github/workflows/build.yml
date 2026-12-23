@@ -129,6 +129,9 @@ jobs:
           IMGBB_API_KEY: ${{ secrets.IMGBB_API_KEY }}
           GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
           ONESIGNAL_APP_ID: ${{ secrets.ONESIGNAL_APP_ID }}
+          APP_DOMAIN: https://synapse.deltadev.me
+          APP_WEBSITE_URL: https://synapse.deltadev.me
+          SUPABASE_REDIRECT_URL: https://synapse.deltadev.me/home
           GRADLE_OPTS: "-Xmx6g -Dorg.gradle.jvmargs='-Xmx6g -XX:MaxMetaspaceSize=1g'"
           # Repair agent credentials. Never echoed; removed from the Gradle environment and from
           # the agent's own environment (the loop runs it under `env -i`).
