@@ -50,7 +50,7 @@ jobs:
   build:
     name: 🔨 Build APKs
     # Keep integration builds independent of the Blacksmith runner.
-    runs-on: ${{ github.ref_name == '19-12-2026' && 'ubuntu-latest' || (vars.IS_USING_HOSTED_RUNNERS == 'true' && 'self-hosted' || 'blacksmith-4vcpu-ubuntu-2404') }}
+    runs-on: ${{ vars.IS_USING_HOSTED_RUNNERS == 'true' && 'self-hosted' || 'ubuntu-latest' }}
     # contents:write is used at most once per run, by "Commit AI repairs", and only after the
     # release build and the release verification both passed. Nothing else needs write access,
     # and no other step receives a token that could use it.
@@ -161,7 +161,7 @@ jobs:
               fail=1
             fi
           }
-          expect SUPABASE_URL "https://apqvyyphlrtmuyjnzmuq.supabase.co"
+          expect SUPABASE_URL "https://vjohcdcoeuxjderhjarz.supabase.co"
           expect GOOGLE_WEB_CLIENT_ID "999615440042-9s9he8resh1k2i6st0dnmg1fiogv0vm6.apps.googleusercontent.com"
           expect ONESIGNAL_APP_ID "e6b42d8e-8039-4042-9d49-f96a7b675ad3"
           exit "$fail"
