@@ -1,7 +1,7 @@
 # Synapse-X server wiring ledger
 
 Branch `19-12-2026` @ 634aa26, audited 2026-12-23. Backend: Supabase
-project `apqvyyphlrtmuyjnzmuq` (per workflow verify step) + Firebase/Gemini/
+project `vjohcdcoeuxjderhjarz` (Naruto's server, verified 2026-12-23: 95 public tables, 101 routines, RLS on all public tables, buckets incl. posts/avatars/covers/chat-attachments/group-avatars/reels/story-media). NOTE: repo/CI previously pinned a different ref `apqvyyphlrtmuyjnzmuq`; app config moved to Naruto's server, org secret values must be updated by org admin + Firebase/Gemini/
 OneSignal/LiveKit. This ledger is code-side evidence; live-schema comparison
 and device/second-account proof are separate states.
 
@@ -88,9 +88,7 @@ BuildConfig.TURN_FUNCTION_NAME), AI function invoked from AiRepositoryImpl.
 
 ## Known gaps / blockers
 
-- No `supabase/` migrations in repo before this change; server schema cannot
-  be verified or changed without Supabase admin access (token connection
-  pending from owner). Migration above is prepared, NOT applied.
+- No `supabase/` migrations in repo before this change; Migrations 202612230001 (pin/hide) and 202612230002 (badge RPC + realtime publication on 42 tables, replica identity full) were APPLIED to vjohcdcoeuxjderhjarz and verified 2026-12-23
 - GitHub Actions: no runs/workflows visible via public API for this fork;
   Actions may need enabling in repo Settings by an admin. Build workflow
   runner changed to ubuntu-latest for all branches (was Blacksmith/self-hosted

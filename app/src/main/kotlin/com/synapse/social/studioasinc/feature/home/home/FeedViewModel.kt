@@ -33,6 +33,9 @@ import com.synapse.social.studioasinc.feature.shared.components.post.PostUiMappe
 import com.synapse.social.studioasinc.ui.settings.PostViewStyle
 import com.synapse.social.studioasinc.core.util.ScrollPositionState
 import com.synapse.social.studioasinc.domain.usecase.ai.SummarizePostUseCase
+import com.synapse.social.studioasinc.data.remote.services.FeedRealtimeDataSource
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.debounce
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.Flow
@@ -119,7 +122,8 @@ class FeedViewModel @Inject constructor(
     private val repostPostUseCase: RepostPostUseCase,
     private val unrepostPostUseCase: UnrepostPostUseCase,
     private val summarizePostUseCase: SummarizePostUseCase,
-    private val reportPostUseCase: ReportPostUseCase
+    private val reportPostUseCase: ReportPostUseCase,
+    private val feedRealtimeDataSource: FeedRealtimeDataSource
 ) : BaseViewModel<FeedUiState>(FeedUiState()) {
     private val _modifiedPosts = MutableStateFlow<Map<String, Post>>(emptyMap())
     private val MAX_MODIFIED_POSTS = 100
@@ -150,6 +154,15 @@ class FeedViewModel @Inject constructor(
     .cachedIn(viewModelScope)
 
     init {
+        // Realtime: any server change to posts/reactions/reshares/bookmarks/
+        // stories/reels/follows/profile refreshes the feed in place.
+        @OptIn(FlowPreview::class)
+        viewModelScope.launch {
+            feedRealtimeDataSource.observeFeedChanges()
+                .debounce(800)
+                .collect { refreshTrigger.value += 1 }
+        }
+
         viewModelScope.launch {
             getAppearanceSettingsUseCase().collect { settings ->
                 val uiStyle = PostViewStyle.entries.firstOrNull { it.name == settings.postViewStyle.name } ?: PostViewStyle.SWIPE
