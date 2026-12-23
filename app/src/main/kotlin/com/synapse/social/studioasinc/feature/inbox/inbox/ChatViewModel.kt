@@ -600,6 +600,23 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
         settingsDelegate.resetDisappearingModeSaveStatus()
     }
 
+    // Declared before the init collectors below: sessionStatus/typingIndicatorsEnabled are
+    // StateFlows that emit immediately on collect (Main.immediate runs inline during
+    // construction), and their collectors call updateUiState(), which reads
+    // canSendMessage.value. Declaring it after the init blocks left the backing field null
+    // at that point and crashed every chat entry with an NPE in updateUiState.
+    // Public delegated properties
+    val messages: StateFlow<List<Message>> = messagingDelegate.messages
+
+    /** True while any message in this chat has delivery status SENDING (an async send is in flight). */
+    val isSending: StateFlow<Boolean> = messages.map { msgs ->
+        msgs.any { it.deliveryStatus == DeliveryStatus.SENDING }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    val canSendMessage: StateFlow<Boolean> = combine(_onlyAdminsCanMessage, _isCurrentUserAdmin, isSending) { restricted, isAdmin, sending ->
+        (!restricted || isAdmin) && !sending
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
+
     init {
         viewModelScope.launch {
             authRepository.sessionStatus.collect { status ->
@@ -624,17 +641,6 @@ private val messageSyncUseCase: MessageSyncUseCase = MessageSyncUseCase(getMessa
     }
 
     // Public delegated properties
-    val messages: StateFlow<List<Message>> = messagingDelegate.messages
-
-    /** True while any message in this chat has delivery status SENDING (an async send is in flight). */
-    val isSending: StateFlow<Boolean> = messages.map { msgs ->
-        msgs.any { it.deliveryStatus == DeliveryStatus.SENDING }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
-
-    val canSendMessage: StateFlow<Boolean> = combine(_onlyAdminsCanMessage, _isCurrentUserAdmin, isSending) { restricted, isAdmin, sending ->
-        (!restricted || isAdmin) && !sending
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
-
     val chatItems: StateFlow<List<ChatListItem>> = messagingDelegate.chatItems
     val typingStatus: StateFlow<TypingStatus?> = subscriptionDelegate.typingStatus
     val smartReplies: StateFlow<List<String>> = aiDelegate.smartReplies
