@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -29,7 +30,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
@@ -46,6 +49,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import com.synapse.social.studioasinc.feature.shared.theme.Sizes
 import com.synapse.social.studioasinc.feature.shared.theme.Spacing
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -212,10 +217,31 @@ fun HomeScreen(
                 if (!isPostDetail) {
                     Column {
                         TopAppBar(
+                            navigationIcon = {
+                                if (userAvatarUrl != null) {
+                                    com.synapse.social.studioasinc.ui.components.CircularAvatar(
+                                        imageUrl = userAvatarUrl,
+                                        contentDescription = stringResource(R.string.profile),
+                                        size = Sizes.AvatarTiny,
+                                        modifier = Modifier.padding(start = Spacing.space16),
+                                        onClick = { onNavigateToProfile("me") }
+                                    )
+                                } else {
+                                    IconButton(onClick = { onNavigateToProfile("me") }) {
+                                        Icon(
+                                            imageVector = Icons.Default.Person,
+                                            contentDescription = stringResource(R.string.profile)
+                                        )
+                                    }
+                                }
+                            },
                             title = {
                                 Text(
                                     text = stringResource(R.string.app_name),
-                                    style = MaterialTheme.typography.headlineSmall
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth()
                                 )
                             },
                             actions = {
@@ -225,35 +251,13 @@ fun HomeScreen(
                                         contentDescription = stringResource(R.string.search)
                                     )
                                 }
-                                IconButton(onClick = onNavigateToInbox) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.Send,
-                                        contentDescription = stringResource(R.string.inbox)
-                                    )
-                                }
-
-                                if (userAvatarUrl != null) {
-                                    com.synapse.social.studioasinc.ui.components.CircularAvatar(
-                                        imageUrl = userAvatarUrl,
-                                        contentDescription = stringResource(R.string.profile),
-                                        size = Sizes.AvatarTiny,
-                                        modifier = Modifier.padding(start = Spacing.space4, end = Spacing.space8),
-                                        onClick = { onNavigateToProfile("me") }
-                                    )
-                                } else {
-                                    IconButton(
-                                        onClick = { onNavigateToProfile("me") },
-                                        modifier = Modifier.padding(start = Spacing.space4, end = Spacing.space8)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Person,
-                                            contentDescription = stringResource(R.string.profile)
-                                        )
-                                    }
-                                }
                             },
+                            colors = TopAppBarDefaults.topAppBarColors(
+                                containerColor = MaterialTheme.colorScheme.background
+                            ),
                             scrollBehavior = scrollBehavior
                         )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                         if (!isBottomMode) {
                             PrimaryTabRow(
@@ -400,6 +404,7 @@ fun HomeScreen(
 
         if (isBottomMode) {
             NavigationBar(
+                containerColor = MaterialTheme.colorScheme.background,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .graphicsLayer {
@@ -423,7 +428,7 @@ fun HomeScreen(
                             contentDescription = stringResource(R.string.home)
                         )
                     },
-                    label = { Text(stringResource(R.string.home)) }
+                    label = {}
                 )
 
                 NavigationBarItem(
@@ -443,7 +448,7 @@ fun HomeScreen(
                             contentDescription = stringResource(R.string.reels)
                         )
                     },
-                    label = { Text(stringResource(R.string.reels)) }
+                    label = {}
                 )
 
                 NavigationBarItem(
@@ -478,7 +483,40 @@ fun HomeScreen(
                             )
                         }
                     },
-                    label = { Text(stringResource(R.string.notifications)) }
+                    label = {}
+                )
+                NavigationBarItem(
+                    selected = false,
+                    onClick = onNavigateToSearch,
+                    icon = {
+                        Icon(
+                            imageVector = Icons.Default.Search,
+                            contentDescription = stringResource(R.string.search)
+                        )
+                    },
+                    label = {}
+                )
+                NavigationBarItem(
+                    selected = false,
+                    onClick = onNavigateToInbox,
+                    icon = {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Send,
+                            contentDescription = stringResource(R.string.inbox)
+                        )
+                    },
+                    label = {}
+                )
+                NavigationBarItem(
+                    selected = false,
+                    onClick = { onNavigateToProfile("me") },
+                    icon = {
+                        Icon(
+                            imageVector = Icons.Default.Person,
+                            contentDescription = stringResource(R.string.profile)
+                        )
+                    },
+                    label = {}
                 )
             }
         }

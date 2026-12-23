@@ -13,8 +13,14 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Tab
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.TabState
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -261,12 +267,23 @@ fun FeedScreen(
                 contentPadding = contentPadding
             ) {
 
-                item {
-                    QuickPostArea(
-                        userProfileUrl = currentUser?.avatar,
-                        onClick = onCreatePostClick,
-                        displayName = currentUser?.displayName ?: currentUser?.username
-                    )
+                item(key = "feed_tabs") {
+                    PrimaryTabRow(
+                        selectedTabIndex = uiState.feedTab,
+                        containerColor = MaterialTheme.colorScheme.background,
+                        divider = { HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant) }
+                    ) {
+                        Tab(
+                            selected = uiState.feedTab == 0,
+                            onClick = { viewModel.selectFeedTab(0) },
+                            text = { androidx.compose.material3.Text(stringResource(R.string.feed_for_you)) }
+                        )
+                        Tab(
+                            selected = uiState.feedTab == 1,
+                            onClick = { viewModel.selectFeedTab(1) },
+                            text = { androidx.compose.material3.Text(stringResource(R.string.following)) }
+                        )
+                    }
                 }
 
                 item(key = "story_tray") {

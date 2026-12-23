@@ -162,6 +162,7 @@
     <string name="follower">Follower</string>
     <string name="followers">Followers</string>
     <string name="following">Following</string>
+    <string name="feed_for_you">For you</string>
     <string name="edit_profile">Edit Profile</string>
     <string name="buy_premium">Buy Premium</string>
     <string name="follow">Follow</string>

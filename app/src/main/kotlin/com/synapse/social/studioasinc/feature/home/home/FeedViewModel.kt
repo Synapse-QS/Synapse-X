@@ -6,6 +6,7 @@ import com.synapse.social.studioasinc.feature.shared.viewmodel.BaseViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
+import androidx.paging.filter
 import androidx.paging.map
 import com.synapse.social.studioasinc.shared.domain.usecase.auth.GetCurrentUserIdUseCase
 import com.synapse.social.studioasinc.shared.domain.usecase.post.IsPostOwnerUseCase
@@ -13,6 +14,7 @@ import com.synapse.social.studioasinc.domain.model.Post
 import com.synapse.social.studioasinc.domain.model.ReactionType
 import com.synapse.social.studioasinc.domain.model.FeedItem
 import com.synapse.social.studioasinc.domain.usecase.post.BookmarkPostUseCase
+import com.synapse.social.studioasinc.domain.usecase.profile.GetFollowingUseCase
 import com.synapse.social.studioasinc.domain.usecase.post.GetFeedPagedUseCase
 import com.synapse.social.studioasinc.domain.usecase.post.ReactToPostUseCase
 import com.synapse.social.studioasinc.domain.usecase.post.ReactToCommentUseCase
@@ -100,7 +102,9 @@ data class FeedUiState(
     // Comment IDs with a reaction (like/oppose) toggle currently in flight. Scoped per comment so
     // that a rapid tap on one comment never blocks reaction taps on a different comment. Observable
     // via UI state so the comment Like button can be guarded while the toggle is in flight.
-    val inFlightCommentReactionIds: Set<String> = emptySet()
+    val inFlightCommentReactionIds: Set<String> = emptySet(),
+    // X-style home tabs: 0 = For you, 1 = Following
+    val feedTab: Int = 0
 )
 
 @HiltViewModel
@@ -123,17 +127,46 @@ class FeedViewModel @Inject constructor(
     private val unrepostPostUseCase: UnrepostPostUseCase,
     private val summarizePostUseCase: SummarizePostUseCase,
     private val reportPostUseCase: ReportPostUseCase,
-    private val feedRealtimeDataSource: FeedRealtimeDataSource
+    private val feedRealtimeDataSource: FeedRealtimeDataSource,
+    private val getFollowingUseCase: GetFollowingUseCase
 ) : BaseViewModel<FeedUiState>(FeedUiState()) {
     private val _modifiedPosts = MutableStateFlow<Map<String, Post>>(emptyMap())
     private val MAX_MODIFIED_POSTS = 100
 
     private val refreshTrigger = MutableStateFlow(0)
+    private val _feedTab = MutableStateFlow(0)
+    private val _followingIds = MutableStateFlow<Set<String>>(emptySet())
+
+    fun selectFeedTab(tab: Int) {
+        if (_feedTab.value == tab) return
+        _feedTab.value = tab
+        updateState { it.copy(feedTab = tab) }
+        if (tab == 1) loadFollowingIds()
+    }
+
+    private fun loadFollowingIds() {
+        viewModelScope.launch {
+            val me = getCurrentUserIdUseCase() ?: return@launch
+            getFollowingUseCase(me, limit = 500).getOrNull()?.let { following ->
+                _followingIds.value = following.map { it.uid }.toSet() + me
+            }
+        }
+    }
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    val posts: Flow<PagingData<FeedItem>> = refreshTrigger.flatMapLatest {
-        getFeedPagedUseCase()
-    }
+    val posts: Flow<PagingData<FeedItem>> = combine(refreshTrigger, _feedTab, _followingIds) { _, tab, ids -> tab to ids }
+        .flatMapLatest { (tab, ids) ->
+            getFeedPagedUseCase().map { paging ->
+                if (tab == 1 && ids.isNotEmpty()) {
+                    paging.filter { item ->
+                        when (item) {
+                            is FeedItem.PostItem -> item.post.authorUid in ids
+                            is FeedItem.CommentItem -> item.userId in ids
+                        }
+                    }
+                } else paging
+            }
+        }
     .cachedIn(viewModelScope)
     .combine(_modifiedPosts) { pagingData, modifications ->
         pagingData.map { feedItem ->

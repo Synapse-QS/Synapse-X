@@ -110,14 +110,8 @@ fun SynapseTheme(
     atmosphereState: UiAtmosphereState = remember { UiAtmosphereState() },
     content: @Composable () -> Unit
 ) {
-    val baseScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
-    }
+    // X-style design branch: fixed black/white palette, no dynamic color override.
+    val baseScheme = if (darkTheme) DarkColorScheme else LightColorScheme
 
     val contrastEnabled = increaseContrast || highContrastText || rememberSystemHighContrastTextEnabled()
     val finalColorScheme = if (contrastEnabled) {
