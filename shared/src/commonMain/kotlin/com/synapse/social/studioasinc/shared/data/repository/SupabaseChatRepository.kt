@@ -969,9 +969,22 @@ class SupabaseChatRepository(
             }
         }.awaitAll()
 
+        // Sender's own entry is encrypted for self (multi-device), never a
+        // plaintext copy: a plaintext entry would let the server read every
+        // edited message. If self-encryption fails, omit the entry — this
+        // device already cached the edited text locally.
+        val selfElement = try {
+            ensureSession(currentUserId)
+            val encryptedForSelf = signalProtocolManager!!.encryptMessage(currentUserId, contentBytes)
+            Json.encodeToJsonElement(EncryptedMessage.serializer(), encryptedForSelf)
+        } catch (e: Exception) {
+            Logger.w("E2EE_EDIT: Failed to encrypt edit for self: ${e.message}", tag = "E2EE")
+            null
+        }
+
         buildJsonObject {
             encryptedPayloads.forEach { (userId, element) -> put(userId, element) }
-            put(currentUserId, jsonPayload)
+            if (selfElement != null) put(currentUserId, selfElement)
         }.toString()
     }
 

@@ -435,9 +435,21 @@ class FeedViewModel @Inject constructor(
             return Result.failure(Exception("Toggle comments already in flight for post ${post.id}"))
         }
         updateState { it.copy(inFlightToggleCommentsIds = it.inFlightToggleCommentsIds + post.id) }
+        // Explicit desired state: re-tapping can never flip it back on by accident.
+        val desiredDisabled = post.postDisableReplies != "true"
         try {
-            return togglePostCommentsUseCase(post.id)
+            return togglePostCommentsUseCase(post.id, desiredDisabled)
                 .first()
+                .onSuccess {
+                    // Update local copy so reopening the menu shows the real state
+                    // ("Turn on commenting") instead of stale "Turn off".
+                    PostEventBus.emit(
+                        PostEvent.Updated(
+                            post.copy(postDisableReplies = if (desiredDisabled) "true" else "false")
+                        )
+                    )
+                }
+                .map { }
                 .onFailure { e ->
                     e.printStackTrace()
                     updateState { it.copy(error = e.message ?: "Failed to toggle comments") }

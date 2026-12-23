@@ -52,7 +52,8 @@ class PostRepositoryImpl @Inject constructor(
     suspend fun updatePost(postId: String, updates: Map<String, Any?>): Result<Post> = crudHelper.updatePost(postId, updates)
     override suspend fun updatePost(post: Post): Result<Post> = crudHelper.updatePost(post)
     override suspend fun deletePost(postId: String): Result<Unit> = crudHelper.deletePost(postId)
-    override suspend fun toggleComments(postId: String): Result<Unit> = crudHelper.toggleComments(postId)
+    override suspend fun setCommentsDisabled(postId: String, disabled: Boolean): Result<Boolean> =
+        crudHelper.setCommentsDisabled(postId, disabled)
     override suspend fun resharePost(postId: String): Result<Unit> = crudHelper.resharePost(postId)
     override suspend fun unresharePost(postId: String): Result<Unit> = crudHelper.unresharePost(postId)
     override suspend fun quotePost(postId: String, text: String): Result<Post> = crudHelper.quotePost(postId, text)

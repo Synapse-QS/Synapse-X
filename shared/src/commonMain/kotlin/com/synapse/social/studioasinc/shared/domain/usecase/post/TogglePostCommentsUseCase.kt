@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.flow
 class TogglePostCommentsUseCase(
     private val repository: PostActionsRepository
 ) {
-    operator fun invoke(postId: String): Flow<Result<Unit>> = flow {
-        emit(repository.toggleComments(postId))
+    operator fun invoke(postId: String, disabled: Boolean): Flow<Result<Boolean>> = flow {
+        emit(repository.setCommentsDisabled(postId, disabled))
     }
 }

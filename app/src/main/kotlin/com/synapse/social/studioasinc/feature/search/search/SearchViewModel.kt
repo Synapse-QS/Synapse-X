@@ -517,8 +517,17 @@ class SearchViewModel @Inject constructor(
         }
         // Mark in flight before any suspension point.
         updateState { it.copy(togglingCommentsBusyPostIds = it.togglingCommentsBusyPostIds + post.id) }
-        return togglePostCommentsUseCase(post.id)
+        val desiredDisabled = post.postDisableReplies != "true"
+        return togglePostCommentsUseCase(post.id, desiredDisabled)
             .first()
+            .onSuccess {
+                PostEventBus.emit(
+                    PostEvent.Updated(
+                        post.copy(postDisableReplies = if (desiredDisabled) "true" else "false")
+                    )
+                )
+            }
+            .map { }
             .also { result ->
                 // Always clear the in-flight marker so the user can retry after success or failure.
                 updateState { it.copy(togglingCommentsBusyPostIds = it.togglingCommentsBusyPostIds - post.id) }

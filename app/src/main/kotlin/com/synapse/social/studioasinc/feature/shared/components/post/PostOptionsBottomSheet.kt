@@ -55,15 +55,22 @@ fun PostOptionsBottomSheet(
     var isDeleting by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var isProcessing by remember { mutableStateOf(false) }
+    var toggleCommentsError by remember { mutableStateOf<String?>(null) }
 
     val onToggleCommentsAction: () -> Unit = {
         if (!isProcessing) {
             isProcessing = true
             scope.launch {
                 try {
+                    toggleCommentsError = null
                     val result = onToggleComments()
                     if (result.isSuccess) {
                         onDismiss()
+                    } else {
+                        // Never fail silently: the sheet stays open WITH the reason,
+                        // so the author does not walk away believing commenting is off.
+                        toggleCommentsError = result.exceptionOrNull()?.message
+                            ?: "Could not change commenting. Please try again."
                     }
                 } finally {
                     isProcessing = false
@@ -173,6 +180,15 @@ fun PostOptionsBottomSheet(
                     { shareToChat(); onDismiss() }
                 }
             )
+
+            toggleCommentsError?.let { error ->
+                Text(
+                    text = error,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(horizontal = Spacing.space16, vertical = Spacing.space8)
+                )
+            }
 
             LazyColumn {
                 items(options) { option ->
