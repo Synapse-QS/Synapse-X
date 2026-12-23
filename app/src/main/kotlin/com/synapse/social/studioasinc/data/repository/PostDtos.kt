@@ -108,6 +108,8 @@ data class PostSelectDto(
     @SerialName("metadata") val metadata: PostMetadata? = null,
     @SerialName("quoted_post") val quotedPost: PostSelectDto? = null,
     @SerialName("quoted_post_id") val quotedPostId: String? = null,
+    @SerialName("in_reply_to_post_id") val inReplyToPostId: String? = null,
+    @SerialName("root_post_id") val rootPostId: String? = null,
     @SerialName("is_quote") val isQuote: Boolean = false,
 
 
