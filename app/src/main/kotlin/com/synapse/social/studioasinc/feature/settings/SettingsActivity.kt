@@ -3,7 +3,6 @@ package com.synapse.social.studioasinc.feature.settings
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
-import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -90,7 +89,7 @@ class SettingsActivity : AppCompatActivity() {
                                 startActivity(Intent(this@SettingsActivity, ProfileEditActivity::class.java))
                             },
                             onNavigateToChatPrivacy = {
-                                Toast.makeText(this@SettingsActivity, "Chat feature not implemented", Toast.LENGTH_SHORT).show()
+                                settingsNavController.navigate(SettingsDestination.ROUTE_CHAT_SETTINGS)
                             },
                             onLogout = {
                                 performLogout()

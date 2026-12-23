@@ -219,11 +219,33 @@ class CommentRemoteDataSource @Inject constructor(
             }
     }
 
-    /** Posts don't have is_pinned — no-op for now. */
-    suspend fun pinComment(commentId: String) = Unit
+    /**
+     * Pin a comment (a reply post) on the server. Requires the
+     * posts.is_pinned column from supabase/migrations; until that migration
+     * is applied this fails honestly instead of pretending success.
+     */
+    suspend fun pinComment(commentId: String) = withContext(Dispatchers.IO) {
+        client.from("posts")
+            .update({
+                set("is_pinned", true)
+                set("updated_at", TimeProvider.nowInstant().toString())
+            }) {
+                filter { eq("id", commentId) }
+            }
+        Unit
+    }
 
-    /** Posts don't have is_hidden — no-op for now. */
-    suspend fun hideComment(commentId: String, currentUserId: String) = Unit
+    /** Hide a comment on the server (posts.is_hidden, same migration). */
+    suspend fun hideComment(commentId: String, currentUserId: String) = withContext(Dispatchers.IO) {
+        client.from("posts")
+            .update({
+                set("is_hidden", true)
+                set("updated_at", TimeProvider.nowInstant().toString())
+            }) {
+                filter { eq("id", commentId) }
+            }
+        Unit
+    }
 
     suspend fun reportComment(commentId: String, reporterId: String, reason: String) = withContext(Dispatchers.IO) {
         client.from("reports")
