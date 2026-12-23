@@ -164,8 +164,15 @@ jobs:
             fi
           }
           expect SUPABASE_URL "https://vjohcdcoeuxjderhjarz.supabase.co"
-          expect GOOGLE_WEB_CLIENT_ID "999615440042-9s9he8resh1k2i6st0dnmg1fiogv0vm6.apps.googleusercontent.com"
-          expect ONESIGNAL_APP_ID "e6b42d8e-8039-4042-9d49-f96a7b675ad3"
+          # Google/OneSignal IDs belong to Naruto's accounts now (2026-12-23);
+          # only require them present, do not pin the previous owner's values.
+          for field in GOOGLE_WEB_CLIENT_ID ONESIGNAL_APP_ID; do
+            got=$(grep -oP "(?<=String $field = \")[^\"]*" "$build_config" || true)
+            if [ -z "$got" ]; then
+              echo "::error title=BuildConfig::$field is empty — check the org secret"
+              fail=1
+            fi
+          done
           exit "$fail"
 
       # One commit for every successful repair, and only ever after the build and the
