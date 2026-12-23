@@ -1,6 +1,7 @@
 package com.synapse.social.studioasinc.data.remote.services
 
 import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.postgrest.query.filter.FilterOperator
 import io.github.jan.supabase.realtime.PostgresAction
 import io.github.jan.supabase.realtime.channel
 import io.github.jan.supabase.realtime.postgresChangeFlow
@@ -45,6 +46,25 @@ class FeedRealtimeDataSource @Inject constructor(
         channel.subscribe(blockUntilSubscribed = true)
         awaitClose {
             collectors.forEach { it.cancel() }
+            launch { runCatching { client.realtime.removeChannel(channel) } }
+        }
+    }
+
+    /**
+     * Emits when this specific post row changes (e.g. author turns commenting
+     * off) so an already-open post detail can hide/show the reply box live
+     * instead of keeping a stale composer until the screen is reopened.
+     */
+    fun observePostChanges(postId: String): Flow<Unit> = callbackFlow {
+        val channel = client.realtime.channel("post-detail-$postId")
+        val changes = channel.postgresChangeFlow<PostgresAction.Update>(schema = "public") {
+            table = "posts"
+            filter("id", FilterOperator.EQ, postId)
+        }
+        val collector = launch { changes.collect { trySend(Unit) } }
+        channel.subscribe(blockUntilSubscribed = true)
+        awaitClose {
+            collector.cancel()
             launch { runCatching { client.realtime.removeChannel(channel) } }
         }
     }

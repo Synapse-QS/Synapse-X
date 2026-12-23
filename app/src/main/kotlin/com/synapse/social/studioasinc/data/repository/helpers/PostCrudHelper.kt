@@ -388,25 +388,41 @@ internal class PostCrudHelper(
         }
     }
 
-    suspend fun toggleComments(postId: String): Result<Unit> = withContext(Dispatchers.IO) {
+    /**
+     * Sets commenting on/off to the EXPLICIT desired state and verifies it on the
+     * server before reporting success. The old read-then-flip toggle meant a double
+     * invocation (or a user re-tapping because local UI never updated) silently
+     * turned commenting back on, and an ignored RPC result hid failures.
+     */
+    suspend fun setCommentsDisabled(postId: String, disabled: Boolean): Result<Boolean> = withContext(Dispatchers.IO) {
         try {
-            val post = client.from("posts").select(Columns.list("post_disable_comments")) {
-                filter { eq("id", postId) }
-            }.decodeSingleOrNull<JsonObject>()
-
-            val currentStr = post?.get("post_disable_comments")?.let { if (it is JsonPrimitive) it else null }?.contentOrNull
-            val disabled = currentStr != "true"
             // Owner-only atomic RPC; server trigger enforces owner-only commenting when off.
-            client.postgrest.rpc("set_post_comments_disabled", buildJsonObject {
+            val confirmed = client.postgrest.rpc("set_post_comments_disabled", buildJsonObject {
                 put("p_post_id", postId)
                 put("p_disabled", disabled)
-            })
-            Result.success(Unit)
+            }).decodeSingle<Boolean>()
+            if (confirmed != disabled) {
+                return@withContext Result.failure(
+                    IllegalStateException("comments_disabled_not_applied: server returned $confirmed, wanted $disabled")
+                )
+            }
+            // Re-read the flag so success is only reported once it is really stored.
+            val row = client.from("posts").select(Columns.list("post_disable_comments")) {
+                filter { eq("id", postId) }
+            }.decodeSingleOrNull<JsonObject>()
+            val stored = row?.get("post_disable_comments")
+                ?.let { if (it is JsonPrimitive) it else null }?.contentOrNull
+            if ((stored == "true") != disabled) {
+                return@withContext Result.failure(
+                    IllegalStateException("comments_disabled_not_applied: stored flag is $stored, wanted $disabled")
+                )
+            }
+            Result.success(disabled)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-             android.util.Log.e(PostRepositoryUtils.TAG, "Failed to toggle comments", e)
-             Result.failure(e)
+            android.util.Log.e(PostRepositoryUtils.TAG, "Failed to set comments disabled=$disabled", e)
+            Result.failure(e)
         }
     }
 

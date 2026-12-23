@@ -652,11 +652,12 @@ class ProfileViewModel @Inject constructor(
         // Guard against rapid-tap duplicate toggle-comments requests.
         if (_state.value.isTogglingComments) return Result.failure(IllegalStateException("Toggle comments already in progress"))
         _state.update { it.copy(isTogglingComments = true) }
-        return postRepository.toggleComments(post.id).also { result ->
+        val desiredDisabled = post.postDisableReplies != "true"
+        return postRepository.setCommentsDisabled(post.id, desiredDisabled).map { }.also { result ->
             _state.update { it.copy(isTogglingComments = false) }
             if (result.isSuccess) {
                 val toggled = post.copy(
-                    postDisableReplies = if (post.postDisableReplies == "true") "false" else "true"
+                    postDisableReplies = if (desiredDisabled) "true" else "false"
                 )
                 PostEventBus.emit(PostEvent.Updated(toggled))
             }

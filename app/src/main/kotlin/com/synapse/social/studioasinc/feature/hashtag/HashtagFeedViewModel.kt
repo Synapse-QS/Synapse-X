@@ -273,9 +273,10 @@ class HashtagFeedViewModel @Inject constructor(
         if (_uiState.value.isTogglingComments) return Result.success(Unit)
         _uiState.update { it.copy(isTogglingComments = true) }
         return try {
-            val result = togglePostCommentsUseCase(post.id).single()
+            val desiredDisabled = post.postDisableReplies != "true"
+            val result = togglePostCommentsUseCase(post.id, desiredDisabled).single().map { }
             result.onSuccess {
-                val toggled = if (post.postDisableReplies == "true") "false" else "true"
+                val toggled = if (desiredDisabled) "true" else "false"
                 _uiState.update { state ->
                     state.copy(posts = state.posts.map {
                         if (it.id == post.id) it.copy(postDisableReplies = toggled) else it

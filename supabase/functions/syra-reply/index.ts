@@ -1,14 +1,28 @@
 // Syra — the AI account on Synapse Social.
 // Triggered by database webhooks on posts / comments / messages inserts.
-// Replies to @syra mentions, replies to her posts/comments, and plain-text
-// DMs in chats she participates in. E2EE message content is unreadable to
-// her by design and is skipped (logged), never decrypted server-side.
-// Requires Edge Function secret GEMINI_API_KEY; without it she logs
-// "waiting_gemini_secret" and stays silent until the secret exists.
+// Replies to @syra mentions, replies to her posts/comments, and messages in
+// chats she participates in. Chat messages are E2EE (Signal protocol,
+// per-recipient envelopes): Syra is a real protocol participant — her public
+// bundle is in user_public_keys, her private keys live only in the
+// SYRA_SIGNAL_KEYS Edge Function secret, and her Double Ratchet state lives
+// in the service-role-only syra_signal_sessions table. She decrypts only the
+// envelope addressed to her and encrypts her reply per participant; she
+// never receives other participants' plaintext copies and never falls back
+// to sending a plaintext reply into an E2EE chat.
+// Requires Edge Function secrets GEMINI_API_KEY and SYRA_SIGNAL_KEYS; without
+// them she logs "waiting_gemini_secret" / "waiting_syra_signal_keys".
+import {
+  emptyRecord,
+  type PreKeyBundle,
+  type SessionRecord,
+  SyraSignal,
+} from "./signal.ts";
+
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const GEMINI_KEY = Deno.env.get("GEMINI_API_KEY") ?? "";
 const WEBHOOK_SECRET = Deno.env.get("SYRA_WEBHOOK_SECRET") ?? "";
+const SYRA_SIGNAL_KEYS = Deno.env.get("SYRA_SIGNAL_KEYS") ?? "";
 const SYRA_UID = "d523152e-c92e-4194-8979-a6bf0ce71f0f";
 const MAX_REPLIES_PER_USER_HOUR = 20;
 
@@ -39,7 +53,7 @@ async function log(event: string, data: Record<string, unknown>) {
 
 async function alreadyHandled(sourceId: string): Promise<boolean> {
   const { body } = await rest(
-    `syra_trigger_log?select=id&data->>source_id=eq.${sourceId}&event=in.(replied,waiting_gemini_secret)&limit=1`,
+    `syra_trigger_log?select=id&data->>source_id=eq.${sourceId}&event=in.(replied,waiting_gemini_secret,e2ee_decrypt_failed,e2ee_no_entry)&limit=1`,
   );
   return Array.isArray(body) && body.length > 0;
 }
@@ -92,15 +106,97 @@ async function askGemini(userText: string, context: string): Promise<string> {
 }
 
 const mentionsSyra = (t: string) => /(^|\s)@syra\b/i.test(t ?? "");
-const looksEncrypted = (t: string) => {
+
+// Chat E2EE envelope: JSON map of recipient user_id -> {type, body,
+// registrationId} (the sender's own entry may be a plaintext JSON string
+// copy in the edit path). Returns the parsed map, or null for plain text.
+type EnvelopeEntry = { type: number; body: string; registrationId: number };
+function parseEnvelope(t: string): Record<string, EnvelopeEntry | string> | null {
   const s = (t ?? "").trim();
-  if (!s.startsWith("{")) return false;
+  if (!s.startsWith("{")) return null;
   try {
     const o = JSON.parse(s);
-    return o && typeof o === "object" &&
-      Object.values(o).every((v) => typeof v === "string" && v.length > 40);
-  } catch { return false; }
-};
+    if (!o || typeof o !== "object" || Array.isArray(o)) return null;
+    const entries = Object.entries(o);
+    if (entries.length === 0) return null;
+    const isEntry = (v: unknown): boolean =>
+      typeof v === "string"
+        ? (() => { try { return typeof JSON.parse(v)?.content === "string"; } catch { return false; } })()
+        : !!v && typeof v === "object" &&
+          typeof (v as EnvelopeEntry).type === "number" &&
+          typeof (v as EnvelopeEntry).body === "string";
+    return entries.every(([, v]) => isEntry(v)) ? o : null;
+  } catch { return null; }
+}
+
+function syraSignal(): SyraSignal | null {
+  if (!SYRA_SIGNAL_KEYS) return null;
+  try { return new SyraSignal(JSON.parse(SYRA_SIGNAL_KEYS)); } catch { return null; }
+}
+
+// --- Syra's Signal session persistence (optimistic concurrency) ---
+interface StoredSession { state: SessionRecord; version: number }
+async function loadSession(userId: string): Promise<StoredSession> {
+  const { body } = await rest(
+    `syra_signal_sessions?select=state,version&user_id=eq.${userId}`,
+  );
+  if (Array.isArray(body) && body[0]) {
+    return { state: body[0].state as SessionRecord, version: body[0].version as number };
+  }
+  return { state: emptyRecord(), version: -1 };
+}
+// Returns false on a version conflict (caller reloads and retries).
+async function saveSession(userId: string, stored: StoredSession): Promise<boolean> {
+  const payload = JSON.stringify({
+    user_id: userId,
+    state: stored.state,
+    version: stored.version + 1,
+    updated_at: new Date().toISOString(),
+  });
+  if (stored.version < 0) {
+    const { status } = await rest("syra_signal_sessions", { method: "POST", body: payload });
+    return status < 300;
+  }
+  const { status, body } = await rest(
+    `syra_signal_sessions?user_id=eq.${userId}&version=eq.${stored.version}`,
+    { method: "PATCH", headers: { Prefer: "return=representation" }, body: payload },
+  );
+  return status < 300 && Array.isArray(body) && body.length > 0;
+}
+
+async function fetchBundle(userId: string): Promise<PreKeyBundle | null> {
+  const { body } = await rest(
+    `user_public_keys?select=public_key&user_id=eq.${userId}&limit=1`,
+  );
+  if (!Array.isArray(body) || !body[0]?.public_key) return null;
+  try { return JSON.parse(body[0].public_key) as PreKeyBundle; } catch { return null; }
+}
+
+// Encrypt `plaintext` for one participant, initiating a session from their
+// published bundle when none exists (or their identity rotated). Persists
+// the advanced session; retries on concurrent updates.
+async function encryptForParticipant(
+  signal: SyraSignal,
+  userId: string,
+  plaintext: Uint8Array,
+): Promise<EnvelopeEntry | null> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const stored = await loadSession(userId);
+    if (!stored.state.current) {
+      const bundle = await fetchBundle(userId);
+      if (!bundle) return null;
+      await signal.initiate(stored.state, bundle);
+    } else {
+      const bundle = await fetchBundle(userId);
+      if (bundle && !signal.hasSessionFor(stored.state, bundle)) {
+        await signal.initiate(stored.state, bundle);
+      }
+    }
+    const entry = await signal.encrypt(stored.state, plaintext);
+    if (await saveSession(userId, stored)) return entry;
+  }
+  return null;
+}
 
 Deno.serve(async (req) => {
   const done = (obj: Record<string, unknown>) =>
@@ -172,25 +268,105 @@ Deno.serve(async (req) => {
       userId = rec.sender_id;
       userText = rec.content ?? "";
       if (userId === SYRA_UID || rec.message_type !== "text") return done({ ok: true, skip: "self/system" });
-      const { body } = await rest(
-        `chat_participants?select=user_id&chat_id=eq.${rec.chat_id}&user_id=eq.${SYRA_UID}`,
+      const { body: participantsBody } = await rest(
+        `chat_participants?select=user_id&chat_id=eq.${rec.chat_id}`,
       );
-      if (!Array.isArray(body) || body.length === 0) return done({ ok: true, skip: "not participant" });
-      if (looksEncrypted(userText)) {
-        await log("e2ee_unreadable", { source_id: rec.id, user_id: userId, chat_id: rec.chat_id });
-        return done({ ok: true, skip: "e2ee unreadable by design" });
+      const participantIds: string[] = Array.isArray(participantsBody)
+        ? participantsBody.map((p: { user_id: string }) => p.user_id)
+        : [];
+      if (!participantIds.includes(SYRA_UID)) return done({ ok: true, skip: "not participant" });
+      context = participantIds.length > 2
+        ? "a group chat message in a group you are a member of"
+        : "a direct message to you";
+      const envelope = parseEnvelope(userText);
+      if (!envelope) {
+        // Plain-text message (sender client without E2EE): reply in kind,
+        // as before. E2EE chats never reach this branch.
+        reply = async () => rest("messages", {
+          method: "POST",
+          body: JSON.stringify({
+            chat_id: rec.chat_id,
+            sender_id: SYRA_UID,
+            content: await askGemini(userText, context),
+            message_type: "text",
+            reply_to_id: rec.id,
+          }),
+        });
+      } else {
+        const myEntry = envelope[SYRA_UID];
+        if (!myEntry || typeof myEntry === "string") {
+          await log("e2ee_no_entry", { source_id: rec.id, user_id: userId, chat_id: rec.chat_id });
+          return done({ ok: true, skip: "no envelope addressed to syra" });
+        }
+        const signal = syraSignal();
+        if (!signal) {
+          await log("waiting_syra_signal_keys", { source_id: rec.id, user_id: userId, chat_id: rec.chat_id });
+          return done({ ok: true, waiting: "SYRA_SIGNAL_KEYS secret" });
+        }
+        // Decrypt first (in memory only): if Gemini then fails, nothing is
+        // persisted and a webhook retry can decrypt the same envelope again.
+        let decryptedText = "";
+        let senderStored: StoredSession | null = null;
+        try {
+          senderStored = await loadSession(userId);
+          const plaintext = await signal.decrypt(senderStored.state, myEntry);
+          const decoded = new TextDecoder().decode(plaintext);
+          try { decryptedText = JSON.parse(decoded)?.content ?? decoded; }
+          catch { decryptedText = decoded; }
+        } catch (e) {
+          await log("e2ee_decrypt_failed", {
+            source_id: rec.id, user_id: userId, chat_id: rec.chat_id,
+            error: String(e).slice(0, 200),
+          });
+          return done({ ok: true, skip: "e2ee decrypt failed" });
+        }
+        userText = decryptedText;
+        const senderSession = senderStored;
+        reply = async () => {
+          const answer = await askGemini(userText, context);
+          const payload = new TextEncoder().encode(JSON.stringify({ content: answer }));
+          // Encrypt for the sender on the same session record we decrypted
+          // with, then persist it (retrying the whole decrypt+encrypt on a
+          // concurrent update, reusing the Gemini answer).
+          let stored: StoredSession = senderSession!;
+          let senderEntry: EnvelopeEntry | null = null;
+          for (let attempt = 0; attempt < 3 && !senderEntry; attempt++) {
+            if (attempt > 0) {
+              stored = await loadSession(userId);
+              await signal.decrypt(stored.state, myEntry);
+            }
+            const entry = await signal.encrypt(stored.state, payload);
+            if (await saveSession(userId, stored)) senderEntry = entry;
+          }
+          if (!senderEntry) throw new Error("could not persist sender session");
+          const entries: Record<string, EnvelopeEntry | string> = { [userId]: senderEntry };
+          const skipped: string[] = [];
+          for (const pid of participantIds) {
+            if (pid === SYRA_UID || pid === userId) continue;
+            const entry = await encryptForParticipant(signal, pid, payload);
+            if (entry) entries[pid] = entry; else skipped.push(pid);
+          }
+          if (skipped.length) {
+            await log("e2ee_reply_skipped_recipients", {
+              source_id: rec.id, chat_id: rec.chat_id, skipped,
+            });
+          }
+          // Sender's own copy, same shape the client's edit path uses; the
+          // reply text is already known to this function, so this leaks
+          // nothing beyond what generating the reply required.
+          entries[SYRA_UID] = JSON.stringify({ content: answer });
+          return rest("messages", {
+            method: "POST",
+            body: JSON.stringify({
+              chat_id: rec.chat_id,
+              sender_id: SYRA_UID,
+              content: JSON.stringify(entries),
+              message_type: "text",
+              reply_to_id: rec.id,
+            }),
+          });
+        };
       }
-      context = "a direct message to you";
-      reply = async () => rest("messages", {
-        method: "POST",
-        body: JSON.stringify({
-          chat_id: rec.chat_id,
-          sender_id: SYRA_UID,
-          content: await askGemini(userText, context),
-          message_type: "text",
-          reply_to_id: rec.id,
-        }),
-      });
     } else {
       return done({ ok: true, skip: "table" });
     }

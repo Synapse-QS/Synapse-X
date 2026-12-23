@@ -144,26 +144,50 @@ class SendMessageUseCase(
             }.toString()
             val contentBytes = jsonPayload.encodeToByteArray()
 
-            val payloadMap: Map<String, JsonElement> = coroutineScope {
+            // All-or-nothing: a message is never sent to a subset of the chat
+            // (a silently excluded member would never see it) and never falls
+            // back to plaintext. A recipient with no published key bundle —
+            // e.g. an account that has never opened the app — blocks the send
+            // with a specific, actionable error instead of a generic failure.
+            val attempts: List<Pair<String, Result<JsonElement>>> = coroutineScope {
                 otherParticipants.map { userId ->
                     async {
                         try {
                             Napier.d("E2EE_ENCRYPT: Establishing session with $userId", tag = "E2EE")
                             repository.ensureSession(userId)
                             val encrypted = signalProtocolManager.encryptMessage(userId, contentBytes)
-                            userId to Json.encodeToJsonElement(EncryptedMessage.serializer(), encrypted)
+                            userId to Result.success(
+                                Json.encodeToJsonElement(EncryptedMessage.serializer(), encrypted)
+                            )
+                        } catch (e: CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             Napier.w("E2EE_ENCRYPT: Failed to encrypt for $userId: ${e.message}", tag = "E2EE")
-                            null
+                            userId to Result.failure(e)
                         }
                     }
-                }.awaitAll().filterNotNull().toMap()
+                }.awaitAll()
             }
+            val failures = attempts.mapNotNull { (userId, result) ->
+                result.exceptionOrNull()?.let { userId to it }
+            }
+            val payloadMap: Map<String, JsonElement> = attempts.mapNotNull { (userId, result) ->
+                result.getOrNull()?.let { userId to it }
+            }.toMap()
 
             if (payloadMap.size < otherParticipants.size) {
-                return Result.failure(
-                    Exception("Encryption failed for one or more recipients. Message not sent.")
-                )
+                val missingKeys = failures.count { (_, e) ->
+                    e.message?.contains("hasn't enabled E2EE") == true
+                }
+                val message = when {
+                    missingKeys == failures.size && missingKeys == 1 ->
+                        "A recipient hasn't set up end-to-end encryption yet, so this message can't be sent securely. Message not sent."
+                    missingKeys > 0 ->
+                        "$missingKeys recipients haven't set up end-to-end encryption yet, so this message can't be sent securely. Message not sent."
+                    else ->
+                        "Encryption failed for one or more recipients. Message not sent."
+                }
+                return Result.failure(Exception(message))
             }
 
             // Multi-device support: also encrypt for the sender so their other logged-in

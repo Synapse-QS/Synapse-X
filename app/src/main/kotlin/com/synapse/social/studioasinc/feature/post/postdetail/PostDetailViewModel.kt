@@ -12,6 +12,7 @@ import com.synapse.social.studioasinc.shared.domain.repository.AuthRepository
 import com.synapse.social.studioasinc.shared.domain.repository.PostActionsRepository
 import com.synapse.social.studioasinc.shared.domain.usecase.blocking.BlockUserUseCase
 import com.synapse.social.studioasinc.data.paging.CommentPagingSource
+import com.synapse.social.studioasinc.data.remote.services.FeedRealtimeDataSource
 import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
@@ -43,7 +44,8 @@ class PostDetailViewModel @Inject constructor(
     private val postActionsRepository: PostActionsRepository,
     private val blockUserUseCase: BlockUserUseCase,
     private val summarizePostUseCase: SummarizePostUseCase,
-    private val summarizeThreadUseCase: SummarizeThreadUseCase
+    private val summarizeThreadUseCase: SummarizeThreadUseCase,
+    private val feedRealtimeDataSource: FeedRealtimeDataSource
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(PostDetailUiState())
@@ -89,10 +91,22 @@ class PostDetailViewModel @Inject constructor(
         }
     }
 
+    private var postRealtimeJob: kotlinx.coroutines.Job? = null
+
     fun loadPost(postId: String, rootCommentId: String? = null) {
         if (currentPostId == postId && this.rootCommentId == rootCommentId) return
         currentPostId = postId
         this.rootCommentId = rootCommentId
+
+        // Live-refresh this post (comments on/off, counts) while the screen is
+        // open, so a non-author's reply box disappears the moment the author
+        // turns commenting off. Debounced; refresh does not increment views.
+        postRealtimeJob?.cancel()
+        postRealtimeJob = viewModelScope.launch {
+            feedRealtimeDataSource.observePostChanges(postId)
+                .debounce(600)
+                .collect { if (currentPostId == postId) refreshComments() }
+        }
 
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
@@ -748,7 +762,7 @@ class PostDetailViewModel @Inject constructor(
         PostEventBus.emit(PostEvent.Updated(optimisticPost.post))
 
         return try {
-            postActionsRepository.toggleComments(postId).also { result ->
+            postActionsRepository.setCommentsDisabled(postId, !isCurrentlyDisabled).map { }.also { result ->
                 result.onFailure { e ->
                     _uiState.update { it.copy(post = currentPost, commentActionError = e.message ?: "Failed to toggle comments") }
                     PostEventBus.emit(PostEvent.Updated(currentPost.post))
