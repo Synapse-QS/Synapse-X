@@ -109,13 +109,10 @@ data class PostSelectDto(
     @SerialName("quoted_post") val quotedPost: PostSelectDto? = null,
     @SerialName("quoted_post_id") val quotedPostId: String? = null,
     @SerialName("is_quote") val isQuote: Boolean = false,
-
-
+    @SerialName("in_reply_to_post_id") val inReplyToPostId: String? = null,
+    @SerialName("root_post_id") val rootPostId: String? = null,
     @SerialName("users") val user: UserSummaryDto? = null,
-
-
     @SerialName("latest_comments") val comments: List<CommentSelectDto>? = null,
-    
     @SerialName("created_at") val createdAt: String? = null
 )
 
