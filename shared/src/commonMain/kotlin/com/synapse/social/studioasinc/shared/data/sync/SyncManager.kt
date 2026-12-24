@@ -195,18 +195,24 @@ class SyncManager(
             var registered = false
             try {
                 supabaseClient.realtime.connect()
-                channel = supabaseClient.realtime.channel("sync_${entityType}_${tableName}")
+                // Unique topic per attempt: a reconnect reusing the old topic can be
+                // handed the still-joined channel, and postgresChangeFlow throws
+                // IllegalStateException after a channel has joined.
+                channel = supabaseClient.realtime.channel(
+                    "sync_${entityType}_${tableName}_${com.synapse.social.studioasinc.shared.util.UUIDUtils.randomUUID().take(8)}"
+                )
 
-                // Subscribe first, then start collecting events
+                // Register the Postgres CDC filter BEFORE subscribing: calling
+                // postgresChangeFlow after join throws IllegalStateException.
+                val changeFlow = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
+                    table = tableName
+                }
                 channel.subscribe(blockUntilSubscribed = true)
                 realtimeChannels[entityType] = channel
                 registered = true
                 Napier.d("Subscribed to realtime: $entityType ($tableName)", tag = TAG)
 
-                // Collect Postgres CDC events for this table
-                channel.postgresChangeFlow<PostgresAction>(schema = "public") {
-                    table = tableName
-                }.collect { action -> handleRealtimeAction(entityType, action) }
+                changeFlow.collect { action -> handleRealtimeAction(entityType, action) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

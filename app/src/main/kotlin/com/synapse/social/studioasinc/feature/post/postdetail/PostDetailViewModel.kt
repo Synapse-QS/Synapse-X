@@ -20,6 +20,7 @@ import androidx.paging.cachedIn
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
@@ -105,6 +106,7 @@ class PostDetailViewModel @Inject constructor(
         postRealtimeJob = viewModelScope.launch {
             feedRealtimeDataSource.observePostChanges(postId)
                 .debounce(600)
+                .retryWhen { _, _ -> delay(5_000); true }
                 .collect { if (currentPostId == postId) refreshComments() }
         }
 
