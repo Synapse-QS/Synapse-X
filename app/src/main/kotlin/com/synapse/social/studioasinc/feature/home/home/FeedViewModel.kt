@@ -37,7 +37,9 @@ import com.synapse.social.studioasinc.core.util.ScrollPositionState
 import com.synapse.social.studioasinc.domain.usecase.ai.SummarizePostUseCase
 import com.synapse.social.studioasinc.data.remote.services.FeedRealtimeDataSource
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.retryWhen
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.Flow
@@ -193,6 +195,8 @@ class FeedViewModel @Inject constructor(
         viewModelScope.launch {
             feedRealtimeDataSource.observeFeedChanges()
                 .debounce(800)
+                // A realtime drop must never crash the feed; resubscribe instead.
+                .retryWhen { _, _ -> delay(5_000); true }
                 .collect { refreshTrigger.value += 1 }
         }
 

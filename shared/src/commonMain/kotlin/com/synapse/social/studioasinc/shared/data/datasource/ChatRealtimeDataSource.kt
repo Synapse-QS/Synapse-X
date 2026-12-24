@@ -25,6 +25,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
@@ -48,17 +50,41 @@ import kotlin.coroutines.cancellation.CancellationException
  * Presence for user state tracking, and Broadcast for ephemeral messaging.
  */
 internal class ChatRealtimeDataSource(private val client: SupabaseClientLib) {
-    private class TypingChannel(val channel: RealtimeChannel, var collectors: Int = 0)
+    private class TypingChannel(
+        val channel: RealtimeChannel,
+        var collectors: Int = 0,
+        // One broadcastFlow registration for the shared channel's whole life,
+        // fanned out to every collector. Registering a flow on an already-joined
+        // channel throws IllegalStateException, and this channel is shared by
+        // design (sender and receivers must use the same topic), so a second
+        // collector — or a collector after broadcastTypingStatus subscribed —
+        // must never call broadcastFlow again.
+        val broadcasts: MutableSharedFlow<kotlinx.serialization.json.JsonObject> =
+            MutableSharedFlow(extraBufferCapacity = 64),
+        var broadcastJob: kotlinx.coroutines.Job? = null
+    )
     private val typingMutex = kotlinx.coroutines.sync.Mutex()
     private val activeTypingChannels = mutableMapOf<String, TypingChannel>()
+    private val typingScope = CoroutineScope(SupervisorJob() + AppDispatchers.IO)
 
     private fun typingTopic(chatId: String) = "broadcast-typing-${chatId.trim().lowercase()}"
 
     private fun typingChannel(topic: String): TypingChannel =
         activeTypingChannels.getOrPut(topic) {
-            TypingChannel(client.realtime.channel(topic) {
+            val entry = TypingChannel(client.realtime.channel(topic) {
                 broadcast { acknowledgeBroadcasts = true }
             })
+            // Register before anyone can subscribe this channel.
+            val flow = entry.channel.broadcastFlow<kotlinx.serialization.json.JsonObject>("typing")
+            entry.broadcastJob = typingScope.launch {
+                try {
+                    flow.collect { entry.broadcasts.tryEmit(it) }
+                } catch (e: Exception) {
+                    if (e is CancellationException) throw e
+                    Napier.w("Typing broadcast stream ended for $topic: ${e.message}", tag = "Realtime")
+                }
+            }
+            entry
         }
 
     private suspend fun subscribeTypingChannel(channel: RealtimeChannel) {
@@ -73,6 +99,7 @@ internal class ChatRealtimeDataSource(private val client: SupabaseClientLib) {
     private suspend fun removeTypingChannel(topic: String, entry: TypingChannel) {
         if (entry.collectors != 0 || activeTypingChannels[topic] !== entry) return
         // Removal is serialized with acquisition: Supabase registers channels by topic, not identity.
+        entry.broadcastJob?.cancel()
         withContext(NonCancellable) {
             try {
                 kotlinx.coroutines.withTimeout(5000) { client.realtime.removeChannel(entry.channel) }
@@ -490,7 +517,7 @@ internal class ChatRealtimeDataSource(private val client: SupabaseClientLib) {
                     entry = acquired
                     acquired.collectors++
                     val channel = acquired.channel
-                    val broadcasts = channel.broadcastFlow<kotlinx.serialization.json.JsonObject>("typing")
+                    val broadcasts = acquired.broadcasts
                     collector = this@callbackFlow.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
                         try {
                             broadcasts.collect { json ->
