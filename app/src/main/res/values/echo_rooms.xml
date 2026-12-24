@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Notification -->
-    <string name="echo_notification_channel_name">Echo Rooms</string>
+    <string name="echo_notification_channel_name">Live Spaces</string>
     <string name="echo_notification_channel_description">Keeps the room audible while you are listening in the background</string>
     <string name="echo_notification_title">In an Echo Room</string>
     <string name="echo_notification_leave">Leave</string>
     <string name="echo_notification_unknown_room">Echo Room</string>
 
     <!-- Lobby -->
-    <string name="echo_lobby_title">Echo Rooms</string>
+    <string name="echo_lobby_title">Live Spaces</string>
     <string name="echo_lobby_subtitle">Live audio, open to anyone</string>
-    <string name="echo_lobby_start">Start a room</string>
+    <string name="echo_lobby_start">Start a Space</string>
     <string name="echo_lobby_live">LIVE</string>
     <string name="echo_lobby_empty_title">No live rooms</string>
-    <string name="echo_lobby_empty_body">No one is hosting an Echo Room right now. Start one and invite people in.</string>
+    <string name="echo_lobby_empty_body">No one is hosting a Space right now. Start one and invite people in.</string>
     <string name="echo_lobby_error_title">Rooms could not be loaded</string>
     <string name="echo_lobby_refresh_failed">Could not refresh the rooms.</string>
     <string name="echo_lobby_hosted_by">Hosted by %1$s</string>
@@ -29,7 +29,7 @@
     </plurals>
 
     <!-- Create room sheet -->
-    <string name="echo_create_title">Start an Echo Room</string>
+    <string name="echo_create_title">Start a Space</string>
     <string name="echo_create_name_label">Room name</string>
     <string name="echo_create_name_placeholder">What is this room about?</string>
     <string name="echo_create_name_counter">%1$d/%2$d</string>

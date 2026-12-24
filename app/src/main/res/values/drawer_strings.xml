@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="drawer_profile">Profile</string>
+    <string name="drawer_premium">Premium</string>
+    <string name="drawer_calls">Calls</string>
+    <string name="drawer_communities">Communities</string>
+    <string name="drawer_history">History</string>
+    <string name="drawer_lists">Lists</string>
+    <string name="drawer_spaces">Spaces</string>
+    <string name="drawer_follower_requests">Follower requests</string>
+    <string name="drawer_creator_studio">Creator Studio</string>
+    <string name="drawer_automate">Automate work with Syra</string>
+    <string name="drawer_settings_privacy">Settings and privacy</string>
+    <string name="drawer_help">Help Center</string>
+    <string name="drawer_following">Following</string>
+    <string name="drawer_followers">Followers</string>
+    <string name="drawer_create">Create</string>
+    <string name="drawer_name_hint">Name</string>
+    <string name="drawer_description_hint">Description (optional)</string>
+    <string name="drawer_join">Join</string>
+    <string name="drawer_leave">Leave</string>
+    <string name="drawer_delete">Delete</string>
+    <string name="drawer_empty_lists">No lists yet. Create your first list.</string>
+    <string name="drawer_empty_communities">No communities yet. Create the first one.</string>
+    <string name="drawer_empty_history">Nothing saved yet. Bookmark a post and it will show here.</string>
+    <string name="drawer_help_body">Help, terms and privacy for Synapse.</string>
+    <string name="drawer_terms">Terms of Service</string>
+    <string name="drawer_privacy">Privacy Policy</string>
+    <string name="drawer_support">Support</string>
+    <string name="drawer_loading">Loading…</string>
+    <string name="drawer_error">Something went wrong. Pull back and try again.</string>
+    <string name="premium_title">Synapse Premium</string>
+    <string name="premium_monthly">Monthly</string>
+    <string name="premium_yearly">Yearly</string>
+    <string name="premium_active">Your Premium is active</string>
+    <string name="premium_not_active">You are on the free plan</string>
+    <string name="premium_payment_soon">Paid subscriptions are coming soon. Premium is currently granted by the owner/admin, and your real status is shown above.</string>
+    <string name="premium_subscribe">Subscribe</string>
+    <string name="premium_tier_basic">Basic</string>
+    <string name="premium_tier_premium">Premium</string>
+    <string name="premium_tier_plus">Premium+</string>
+</resources>

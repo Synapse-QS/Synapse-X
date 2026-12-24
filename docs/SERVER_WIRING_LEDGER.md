@@ -97,3 +97,10 @@ BuildConfig.TURN_FUNCTION_NAME), AI function invoked from AiRepositoryImpl.
   app/build.gradle — rotate before public release (owner decision).
 - Revenue/payouts: no server table; UI shows zeros until a payout system is
   designed. Syra AI account: README concept, no code.
+
+
+## X-style round 2026-12-24 (branch muse/synapse-x-x-design)
+- Bottom icon nav Home/Search/Syra/Notifications(badge)/Messages(badge); top Home/Reels/Notifications tab bar removed. Reels reachable from profile media, Stories in feed. Live Spaces (Echo Rooms) from header mic + drawer + inbox Echo tab; host/speaker/listener + LIVE badge in lobby. DM voice/video call buttons in chat header (WebRTC + Supabase signaling, turn-credentials function ACTIVE); device/second-account proof pending, TURN relay limits apply.
+- Avatar drawer: Profile, Premium, Calls (inbox Calls tab), Communities, History (bookmarks from favorites), Lists, Spaces, Follower requests (LockProfile), Creator Studio (BusinessPlatform analytics), Syra chat, Settings, Help (domain terms/privacy), theme toggle.
+- New server tables user_lists/user_list_members/communities/community_members with RLS + realtime (migration 202612240001). Premium tier column on synapse_plus_subscriptions (202612240002); showcase screen shows real subscription state. Manual Vodafone Cash payment requests table + admin review RPC (202612240003): pending -> admin approve grants tier+expiry+verified, reject otherwise. No automatic payment verification.
+- Blockers: livekit-token Edge Function not deployed on this project (Echo audio transport may fail until LiveKit keys/function), Syra replies blocked on Gemini key permission, domain pages 404 until CNAME/Vercel, Kashier merchant pending (manual payment meanwhile).

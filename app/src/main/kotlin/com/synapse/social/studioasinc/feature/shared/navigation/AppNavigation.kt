@@ -299,6 +299,26 @@ fun NavGraphBuilder.homeGraph(
             },
             onNavigateToCreateReel = {
                 navController.navigate(AppDestination.CreatePost(type = "reel"))
+            },
+            onNavigateToSyra = {
+                navController.navigate(AppDestination.Chat(chatId = "new", userId = "d523152e-c92e-4194-8979-a6bf0ce71f0f", participantName = "Syra"))
+            },
+            onNavigateToLive = { navController.navigate(AppDestination.EchoLobby) },
+            onDrawerNavigate = { key ->
+                when (key) {
+                    "profile" -> navController.navigate(AppDestination.Profile("me"))
+                    "premium" -> navController.navigate(AppDestination.Premium)
+                    "calls" -> navController.navigate(AppDestination.Inbox)
+                    "communities" -> navController.navigate(AppDestination.Communities)
+                    "history" -> navController.navigate(AppDestination.History)
+                    "lists" -> navController.navigate(AppDestination.Lists)
+                    "spaces" -> navController.navigate(AppDestination.EchoLobby)
+                    "follower_requests" -> navController.navigate(AppDestination.LockProfile)
+                    "creator_studio" -> navController.navigate(AppDestination.BusinessPlatform)
+                    "syra" -> navController.navigate(AppDestination.Chat(chatId = "new", userId = "d523152e-c92e-4194-8979-a6bf0ce71f0f", participantName = "Syra"))
+                    "settings" -> navController.navigate(AppDestination.Settings)
+                    "help" -> navController.navigate(AppDestination.Help)
+                }
             }
         )
     }
@@ -396,6 +416,23 @@ fun NavGraphBuilder.inboxGraph(
                 navController.navigate(AppDestination.EchoRoom(roomId, speakOnEntry))
             }
         )
+    }
+    composable<AppDestination.Lists> {
+        com.synapse.social.studioasinc.ui.drawer.ListsScreen(onBack = { navController.popBackStack() })
+    }
+    composable<AppDestination.Communities> {
+        com.synapse.social.studioasinc.ui.drawer.CommunitiesScreen(onBack = { navController.popBackStack() })
+    }
+    composable<AppDestination.History> {
+        com.synapse.social.studioasinc.ui.drawer.HistoryScreen(
+            onBack = { navController.popBackStack() },
+            onOpenPost = { postId -> navController.navigate(AppDestination.PostDetail(postId)) })
+    }
+    composable<AppDestination.Premium> {
+        com.synapse.social.studioasinc.ui.settings.SynapsePlusScreen(onBackClick = { navController.popBackStack() })
+    }
+    composable<AppDestination.Help> {
+        com.synapse.social.studioasinc.ui.drawer.HelpScreen(onBack = { navController.popBackStack() })
     }
     composable<AppDestination.EchoRoom>(
         deepLinks = listOf(navDeepLink<AppDestination.EchoRoom>(basePath = "synapse://echo"))

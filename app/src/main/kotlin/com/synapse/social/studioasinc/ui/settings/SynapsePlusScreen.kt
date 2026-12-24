@@ -1,323 +1,150 @@
 package com.synapse.social.studioasinc.ui.settings
 
-import androidx.compose.animation.core.*
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.synapse.social.studioasinc.R
-import com.synapse.social.studioasinc.feature.shared.theme.Sizes
-import com.synapse.social.studioasinc.feature.shared.theme.Spacing
-import com.synapse.social.studioasinc.feature.shared.theme.AppColors
-import com.synapse.social.studioasinc.feature.shared.theme.AppShapes
-import com.synapse.social.studioasinc.feature.shared.theme.AppSpacing
-import com.synapse.social.studioasinc.feature.shared.theme.AppTypography
+import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.postgrest.from
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.coroutines.launch
 
+@Serializable
+private data class SubRow(@SerialName("is_active") val isActive: Boolean = false, val tier: String = "premium")
+@Serializable
+private data class PaymentInsert(
+    val tier: String, val period: String, @SerialName("amount_egp") val amount: Int,
+    @SerialName("sender_number") val sender: String,
+    @SerialName("transaction_reference") val reference: String? = null
+)
+@Serializable
+private data class PremiumUserRow(@SerialName("account_premium") val premium: Boolean = false, val verify: Boolean = false)
 
+private data class Tier(val nameRes: Int, val features: List<Pair<String, Boolean>>)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SynapsePlusScreen(
-    onBackClick: () -> Unit
-) {
-    var showUpgradeDialog by remember { mutableStateOf(false) }
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-
-    Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = AppColors.screenBackground,
-        topBar = {
-            MediumTopAppBar(
-                title = { Text(stringResource(R.string.synapse_plus_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBackClick) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.back)
-                        )
-                    }
-                },
-                scrollBehavior = scrollBehavior
-            )
-        }
-    ) { paddingValues ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .padding(horizontal = AppSpacing.screenPadding),
-            verticalArrangement = Arrangement.spacedBy(Spacing.space24),
-            contentPadding = PaddingValues(bottom = Spacing.space24)
-        ) {
-            item {
-                HeroCard()
-            }
-
-            item {
-                Text(
-                    text = stringResource(R.string.synapse_plus_section_features),
-                    style = AppTypography.sectionHeader,
-                    color = AppColors.sectionTitle,
-                    modifier = Modifier.padding(bottom = Spacing.space8)
-                )
-                FeatureGrid()
-            }
-
-            item {
-                UpgradeButton(onClick = { showUpgradeDialog = true })
-            }
-        }
-
-        if (showUpgradeDialog) {
-            AlertDialog(
-                onDismissRequest = { showUpgradeDialog = false },
-                title = { Text(stringResource(R.string.synapse_plus_upgrade_dialog_title)) },
-                text = { Text(stringResource(R.string.synapse_plus_upgrade_dialog_message)) },
-                confirmButton = {
-                    TextButton(onClick = { showUpgradeDialog = false }) {
-                        Text(stringResource(R.string.action_ok))
-                    }
+fun SynapsePlusScreen(onBackClick: () -> Unit) {
+    var yearly by remember { mutableStateOf(false) }
+    var selected by remember { mutableIntStateOf(1) }
+    var activeTier by remember { mutableStateOf<String?>(null) }
+    var loaded by remember { mutableStateOf(false) }
+    var sender by remember { mutableStateOf("") }
+    var reference by remember { mutableStateOf("") }
+    var sent by remember { mutableStateOf(false) }
+    var payError by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val prices = listOf(50 to 500, 100 to 1000, 200 to 2000)
+    val amount = if (yearly) prices[selected].second else prices[selected].first
+    LaunchedEffect(Unit) {
+        runCatching {
+            val client = com.synapse.social.studioasinc.shared.core.network.SupabaseClient.client
+            val uid = client.auth.currentUserOrNull()?.id
+            if (uid != null) {
+                val sub = client.from("synapse_plus_subscriptions").select {
+                    filter { eq("user_id", uid) } }.decodeList<SubRow>().firstOrNull()
+                val user = client.from("users").select {
+                    filter { eq("uid", uid) } }.decodeList<PremiumUserRow>().firstOrNull()
+                activeTier = when {
+                    sub?.isActive == true -> sub.tier
+                    user?.premium == true -> "premium"
+                    else -> null
                 }
-            )
+            }
         }
+        loaded = true
     }
-}
-
-@Composable
-private fun HeroCard() {
-    val infiniteTransition = rememberInfiniteTransition(label = "badge_animation")
-    val scale by infiniteTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1000, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "scale"
+    val common = listOf(
+        "Verified checkmark" to true, "Edit post" to true, "Longer posts" to true,
+        "Undo post" to true, "Bookmark folders" to true, "Post analytics" to true,
+        "Syra AI access" to true, "Hide likes option" to true, "Pinned post" to true
     )
-    
-    val onPrimaryColor = MaterialTheme.colorScheme.onPrimary
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = AppShapes.cardShape,
-        elevation = CardDefaults.cardElevation(defaultElevation = Sizes.ElevationMedium)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    brush = Brush.linearGradient(
-                        colors = listOf(
-                            MaterialTheme.colorScheme.primary,
-                            MaterialTheme.colorScheme.tertiary
-                        )
-                    )
-                )
-                .padding(Spacing.space24),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(Spacing.space16)
-            ) {
-
-                Icon(
-                    imageVector = Icons.Filled.Verified,
-                    contentDescription = null,
-                    modifier = Modifier
-                        .size(Sizes.AvatarSemiLarge)
-                        .scale(scale),
-                    tint = onPrimaryColor
-                )
-
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(Spacing.space4)
-                ) {
-                    Text(
-                        text = stringResource(R.string.synapse_plus_hero_title),
-                        style = MaterialTheme.typography.headlineLarge.copy(
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = onPrimaryColor
-                    )
-                    Text(
-                        text = stringResource(R.string.synapse_plus_hero_subtitle),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = onPrimaryColor.copy(alpha = 0.9f),
-                        textAlign = TextAlign.Center
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun FeatureGrid() {
-    val features = listOf(
-        FeatureItem(
-            stringResource(R.string.synapse_plus_feature_verified),
-            stringResource(R.string.synapse_plus_feature_verified_desc),
-            Icons.Filled.Verified
-        ),
-        FeatureItem(
-            stringResource(R.string.synapse_plus_feature_ad_free),
-            stringResource(R.string.synapse_plus_feature_ad_free_desc),
-            Icons.Filled.Lock
-        ),
-        FeatureItem(
-            stringResource(R.string.synapse_plus_feature_analytics),
-            stringResource(R.string.synapse_plus_feature_analytics_desc),
-            Icons.Filled.Info
-        ),
-        FeatureItem(
-            stringResource(R.string.synapse_plus_feature_themes),
-            stringResource(R.string.synapse_plus_feature_themes_desc),
-            Icons.Filled.Face
-        ),
-        FeatureItem(
-            stringResource(R.string.synapse_plus_feature_support),
-            stringResource(R.string.synapse_plus_feature_support_desc),
-            Icons.Filled.Star
-        ),
-        FeatureItem(
-            stringResource(R.string.synapse_plus_feature_extended),
-            stringResource(R.string.synapse_plus_feature_extended_desc),
-            Icons.Filled.Edit
-        )
+    val tiers = listOf(
+        Tier(R.string.premium_tier_basic, common.mapIndexed { i, f -> f.first to (i < 4) }),
+        Tier(R.string.premium_tier_premium, common + listOf("Priority in replies" to true, "Longer video uploads" to true, "Custom theme accent" to true)),
+        Tier(R.string.premium_tier_plus, common + listOf("Priority in replies" to true, "Longer video uploads" to true, "Custom theme accent" to true, "No ads" to true, "Profile customization" to true))
     )
-
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.space12)) {
-        features.chunked(2).forEach { rowFeatures ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.space12)
-            ) {
-                rowFeatures.forEach { feature ->
-                    FeatureCard(
-                        feature = feature,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                if (rowFeatures.size < 2) {
-                    Spacer(modifier = Modifier.weight(1f))
-                }
-            }
-        }
-    }
-}
-
-data class FeatureItem(
-    val title: String,
-    val subtitle: String,
-    val icon: ImageVector
-)
-
-@Composable
-private fun FeatureCard(
-    feature: FeatureItem,
-    modifier: Modifier = Modifier
-) {
-    ElevatedCard(
-        modifier = modifier.height(140.dp),
-        shape = AppShapes.itemShape,
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = AppColors.cardBackground
-        )
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(Spacing.space16),
-            verticalArrangement = Arrangement.SpaceBetween,
-            horizontalAlignment = Alignment.Start
-        ) {
-            Surface(
-                shape = AppShapes.chipShape,
-                color = MaterialTheme.colorScheme.primaryContainer,
-                modifier = Modifier.size(40.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = feature.icon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(Sizes.IconLarge)
-                    )
-                }
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.space4)) {
+    Scaffold(topBar = {
+        TopAppBar(title = { Text(stringResource(R.string.premium_title), fontWeight = FontWeight.Bold) },
+            navigationIcon = { IconButton(onClick = onBackClick) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back)) } })
+    }) { pad ->
+        LazyColumn(Modifier.fillMaxSize().padding(pad).padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(vertical = 16.dp)) {
+            item {
                 Text(
-                    text = feature.title,
-                    style = AppTypography.itemTitle,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = feature.subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                    if (!loaded) stringResource(R.string.drawer_loading)
+                    else if (activeTier != null) stringResource(R.string.premium_active) + " · " + activeTier
+                    else stringResource(R.string.premium_not_active),
+                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             }
-        }
-    }
-}
-
-@Composable
-private fun UpgradeButton(
-    onClick: () -> Unit
-) {
-    val onPrimaryColor = MaterialTheme.colorScheme.onPrimary
-    
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(AppShapes.itemShape)
-            .background(
-                brush = Brush.horizontalGradient(
-                    colors = listOf(
-                        MaterialTheme.colorScheme.primary,
-                        MaterialTheme.colorScheme.secondary
-                    )
-                )
-            )
-            .clickable(onClick = onClick)
-            .padding(vertical = Spacing.space16),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = stringResource(R.string.synapse_plus_upgrade_button),
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = onPrimaryColor
-            )
-            Text(
-                text = stringResource(R.string.synapse_plus_price),
-                style = MaterialTheme.typography.bodyMedium,
-                color = onPrimaryColor.copy(alpha = 0.9f)
-            )
+            item {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                    FilterChip(selected = !yearly, onClick = { yearly = false },
+                        label = { Text(stringResource(R.string.premium_monthly)) })
+                    Spacer(Modifier.width(8.dp))
+                    FilterChip(selected = yearly, onClick = { yearly = true },
+                        label = { Text(stringResource(R.string.premium_yearly)) })
+                }
+            }
+            item {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    tiers.forEachIndexed { index, tier ->
+                        FilterChip(selected = selected == index, onClick = { selected = index },
+                            label = { Text(stringResource(tier.nameRes)) }, modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+            items(tiers[selected].features.size) { i ->
+                val (label, included) = tiers[selected].features[i]
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(if (included) Icons.Filled.Check else Icons.Filled.Close, contentDescription = null,
+                        tint = if (included) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.width(12.dp)); Text(label)
+                }
+            }
+            item {
+                Text("Vodafone Cash", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(4.dp))
+                Text("Transfer " + amount + " EGP to this Vodafone Cash number, then enter the number you sent from. Approval is manual by the admin after checking the transfer; Premium activates once approved.")
+                Spacer(Modifier.height(8.dp))
+                Text("01013632508", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(sender, { sender = it }, label = { Text("Your Vodafone Cash number") },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true)
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(reference, { reference = it }, label = { Text("Transaction reference (optional)") },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true)
+                Spacer(Modifier.height(12.dp))
+                Button(enabled = sender.isNotBlank() && !sent, modifier = Modifier.fillMaxWidth(), onClick = {
+                    scope.launch {
+                        payError = false
+                        runCatching {
+                            val client = com.synapse.social.studioasinc.shared.core.network.SupabaseClient.client
+                            client.from("premium_payment_requests").insert(PaymentInsert(
+                                tier = listOf("basic", "premium", "premium_plus")[selected],
+                                period = if (yearly) "yearly" else "monthly",
+                                amount = amount, sender = sender.trim(),
+                                reference = reference.trim().ifBlank { null }))
+                        }.onSuccess { sent = true }.onFailure { payError = true }
+                    }
+                }) { Text(stringResource(R.string.premium_subscribe) + " · " + amount + " EGP") }
+                if (sent) Text("Request sent. It is pending manual approval.",
+                    color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
+                if (payError) Text(stringResource(R.string.drawer_error),
+                    color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
+            }
         }
     }
 }

@@ -128,6 +128,16 @@ sealed interface AppDestination {
     @Serializable
     data object EchoLobby : AppDestination
     @Serializable
+    data object Lists : AppDestination
+    @Serializable
+    data object Communities : AppDestination
+    @Serializable
+    data object History : AppDestination
+    @Serializable
+    data object Premium : AppDestination
+    @Serializable
+    data object Help : AppDestination
+    @Serializable
     data class EchoRoom(
         val roomId: String,
         /**

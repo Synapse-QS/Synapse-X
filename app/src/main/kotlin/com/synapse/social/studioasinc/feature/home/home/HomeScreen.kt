@@ -12,7 +12,29 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Mail
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.outlined.Mail
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Notifications
@@ -89,6 +111,9 @@ fun HomeScreen(
     onNavigateToQuotePost: (String) -> Unit,
     onNavigateToStoryViewer: (String, List<String>) -> Unit,
     onNavigateToCreateReel: () -> Unit,
+    onNavigateToSyra: () -> Unit = {},
+    onNavigateToLive: () -> Unit = {},
+    onDrawerNavigate: (String) -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
     notificationsViewModel: NotificationsViewModel = hiltViewModel()
 ) {
@@ -188,7 +213,7 @@ fun HomeScreen(
     val unreadNotificationCount by notificationsViewModel.uiState.map { it.unreadCount }.collectAsStateWithLifecycle(initialValue = 0)
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
 
-    val isBottomMode = navigationPlacement == NavigationPlacement.BOTTOM
+    val isBottomMode = true // X-style: bottom icon nav always; top tab bar removed
     val isBottomBarVisible = isBottomMode && (scrollBehavior.state.collapsedFraction < 0.5f) && !isPostDetail
 
     val navBarTranslationY by animateFloatAsState(
@@ -197,6 +222,10 @@ fun HomeScreen(
     )
 
     val userAvatarUrl by viewModel.userAvatarUrl.collectAsStateWithLifecycle()
+    val currentUser by viewModel.currentUser.collectAsStateWithLifecycle()
+    val unreadMessageCount by viewModel.unreadMessageCount.collectAsStateWithLifecycle()
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val drawerScope = rememberCoroutineScope()
 
     val isFeedSelected = currentDestination?.hierarchy?.any { it.hasRoute<HomeDestinations.Feed>() } == true
     val isReelsSelected = currentDestination?.hierarchy?.any { it.hasRoute<HomeDestinations.Reels>() } == true
@@ -208,6 +237,80 @@ fun HomeScreen(
         else -> 0
     }
 
+
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        drawerContent = {
+            ModalDrawerSheet {
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 16.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (userAvatarUrl != null) {
+                            com.synapse.social.studioasinc.ui.components.CircularAvatar(
+                                imageUrl = userAvatarUrl, contentDescription = stringResource(R.string.profile),
+                                size = Sizes.AvatarMedium, onClick = { drawerScope.launch { drawerState.close() }; onNavigateToProfile("me") })
+                        }
+                        Spacer(Modifier.weight(1f))
+                        Icon(Icons.Default.MoreVert, contentDescription = null)
+                    }
+                    Spacer(Modifier.padding(top = Spacing.space8))
+                    Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(currentUser?.displayName ?: currentUser?.nickname ?: currentUser?.username ?: "",
+                            style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        if (currentUser?.isPrivate == true) {
+                            Spacer(Modifier.padding(start = Spacing.space4))
+                            Icon(Icons.Default.Lock, contentDescription = null)
+                        }
+                    }
+                    Text("@" + (currentUser?.username ?: ""), Modifier.padding(horizontal = 16.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(Modifier.padding(horizontal = 16.dp, vertical = Spacing.space8)) {
+                        Text("${currentUser?.followingCount ?: 0} ", fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.drawer_following) + "   ", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("${currentUser?.followersCount ?: 0} ", fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.drawer_followers), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    val items = listOf(
+                        Triple(Icons.Default.Person, R.string.drawer_profile, "profile"),
+                        Triple(Icons.Default.Star, R.string.drawer_premium, "premium"),
+                        Triple(Icons.Default.Call, R.string.drawer_calls, "calls"),
+                        Triple(Icons.Default.Groups, R.string.drawer_communities, "communities"),
+                        Triple(Icons.Default.History, R.string.drawer_history, "history"),
+                        Triple(Icons.Default.List, R.string.drawer_lists, "lists"),
+                        Triple(Icons.Default.Mic, R.string.drawer_spaces, "spaces"),
+                        Triple(Icons.Default.PersonAdd, R.string.drawer_follower_requests, "follower_requests"),
+                        Triple(Icons.Default.PlayCircle, R.string.drawer_creator_studio, "creator_studio")
+                    )
+                    items.forEach { (icon, label, key) ->
+                        Row(Modifier.fillMaxWidth().clickable {
+                            drawerScope.launch { drawerState.close() }; onDrawerNavigate(key)
+                        }.padding(horizontal = 16.dp, vertical = Spacing.space12), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(icon, contentDescription = null)
+                            Spacer(Modifier.padding(start = Spacing.space16))
+                            Text(stringResource(label), style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
+                    HorizontalDivider(Modifier.padding(vertical = Spacing.space8))
+                    val items2 = listOf(
+                        Triple(Icons.Default.AutoAwesome, R.string.drawer_automate, "syra"),
+                        Triple(Icons.Default.Settings, R.string.drawer_settings_privacy, "settings"),
+                        Triple(Icons.Default.Search, R.string.drawer_help, "help")
+                    )
+                    items2.forEach { (icon, label, key) ->
+                        Row(Modifier.fillMaxWidth().clickable {
+                            drawerScope.launch { drawerState.close() }; onDrawerNavigate(key)
+                        }.padding(horizontal = 16.dp, vertical = Spacing.space12), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(icon, contentDescription = null)
+                            Spacer(Modifier.padding(start = Spacing.space16))
+                            Text(stringResource(label), style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
+                    IconButton(onClick = { viewModel.toggleTheme() }, modifier = Modifier.padding(16.dp)) {
+                        Icon(Icons.Default.DarkMode, contentDescription = stringResource(R.string.drawer_settings_privacy))
+                    }
+                }
+            }
+        }
+    ) {
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             modifier = if (isPostDetail) Modifier else Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -224,10 +327,10 @@ fun HomeScreen(
                                         contentDescription = stringResource(R.string.profile),
                                         size = Sizes.AvatarTiny,
                                         modifier = Modifier.padding(start = Spacing.space16),
-                                        onClick = { onNavigateToProfile("me") }
+                                        onClick = { drawerScope.launch { drawerState.open() } }
                                     )
                                 } else {
-                                    IconButton(onClick = { onNavigateToProfile("me") }) {
+                                    IconButton(onClick = { drawerScope.launch { drawerState.open() } }) {
                                         Icon(
                                             imageVector = Icons.Default.Person,
                                             contentDescription = stringResource(R.string.profile)
@@ -245,6 +348,9 @@ fun HomeScreen(
                                 )
                             },
                             actions = {
+                                IconButton(onClick = onNavigateToLive) {
+                                    Icon(imageVector = Icons.Default.Mic, contentDescription = stringResource(R.string.drawer_spaces))
+                                }
                                 IconButton(onClick = onNavigateToSearch) {
                                     Icon(
                                         imageVector = Icons.Default.Search,
@@ -259,85 +365,6 @@ fun HomeScreen(
                         )
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-                        if (!isBottomMode) {
-                            PrimaryTabRow(
-                                selectedTabIndex = selectedTabIndex,
-                                containerColor = MaterialTheme.colorScheme.surface
-                            ) {
-                                Tab(
-                                    selected = isFeedSelected,
-                                    onClick = {
-                                        navController.navigate(HomeDestinations.Feed) {
-                                            popUpTo(navController.graph.findStartDestination().id) {
-                                                saveState = true
-                                            }
-                                            launchSingleTop = true
-                                            restoreState = true
-                                        }
-                                    },
-                                    text = { Text(stringResource(R.string.home)) },
-                                    icon = {
-                                        Icon(
-                                            imageVector = if (isFeedSelected) Icons.Filled.Home else Icons.Outlined.Home,
-                                            contentDescription = stringResource(R.string.home)
-                                        )
-                                    }
-                                )
-                                Tab(
-                                    selected = isReelsSelected,
-                                    onClick = {
-                                        navController.navigate(HomeDestinations.Reels) {
-                                            popUpTo(navController.graph.findStartDestination().id) {
-                                                saveState = true
-                                            }
-                                            launchSingleTop = true
-                                            restoreState = true
-                                        }
-                                    },
-                                    text = { Text(stringResource(R.string.reels)) },
-                                    icon = {
-                                        Icon(
-                                            imageVector = if (isReelsSelected) Icons.Filled.PlayCircle else Icons.Outlined.PlayCircle,
-                                            contentDescription = stringResource(R.string.reels)
-                                        )
-                                    }
-                                )
-                                Tab(
-                                    selected = isNotificationsSelected,
-                                    onClick = {
-                                        navController.navigate(HomeDestinations.Notifications) {
-                                            popUpTo(navController.graph.findStartDestination().id) {
-                                                saveState = true
-                                            }
-                                            launchSingleTop = true
-                                            restoreState = true
-                                        }
-                                    },
-                                    text = { Text(stringResource(R.string.notifications)) },
-                                    icon = {
-                                        BadgedBox(
-                                            badge = {
-                                                if (unreadNotificationCount > 0) {
-                                                    Badge(
-                                                        content = {
-                                                            Text(
-                                                                text = if (unreadNotificationCount > 99) "99+" else unreadNotificationCount.toString(),
-                                                                modifier = Modifier.padding(horizontal = Spacing.space4)
-                                                            )
-                                                        }
-                                                    )
-                                                }
-                                            }
-                                        ) {
-                                            Icon(
-                                                imageVector = if (isNotificationsSelected) Icons.Filled.Notifications else Icons.Outlined.Notifications,
-                                                contentDescription = stringResource(R.string.notifications)
-                                            )
-                                        }
-                                    }
-                                )
-                            }
-                        }
                     }
                 }
             }
@@ -402,123 +429,35 @@ fun HomeScreen(
             }
         }
 
-        if (isBottomMode) {
-            NavigationBar(
-                containerColor = MaterialTheme.colorScheme.background,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .graphicsLayer {
-                        translationY = navBarTranslationY * size.height
-                    }
-            ) {
-                NavigationBarItem(
-                    selected = isFeedSelected,
-                    onClick = {
-                        navController.navigate(HomeDestinations.Feed) {
-                            popUpTo(navController.graph.findStartDestination().id) {
-                                saveState = true
-                            }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    },
-                    icon = {
-                        Icon(
-                            imageVector = if (isFeedSelected) Icons.Filled.Home else Icons.Outlined.Home,
-                            contentDescription = stringResource(R.string.home)
-                        )
-                    },
-                    label = {}
-                )
-
-                NavigationBarItem(
-                    selected = isReelsSelected,
-                    onClick = {
-                        navController.navigate(HomeDestinations.Reels) {
-                            popUpTo(navController.graph.findStartDestination().id) {
-                                saveState = true
-                            }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    },
-                    icon = {
-                        Icon(
-                            imageVector = if (isReelsSelected) Icons.Filled.PlayCircle else Icons.Outlined.PlayCircle,
-                            contentDescription = stringResource(R.string.reels)
-                        )
-                    },
-                    label = {}
-                )
-
-                NavigationBarItem(
-                    selected = isNotificationsSelected,
-                    onClick = {
-                        navController.navigate(HomeDestinations.Notifications) {
-                            popUpTo(navController.graph.findStartDestination().id) {
-                                saveState = true
-                            }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    },
-                    icon = {
-                        BadgedBox(
-                            badge = {
-                                if (unreadNotificationCount > 0) {
-                                    Badge(
-                                        content = {
-                                            Text(
-                                                text = if (unreadNotificationCount > 99) "99+" else unreadNotificationCount.toString(),
-                                                modifier = Modifier.padding(horizontal = Spacing.space4)
-                                            )
-                                        }
-                                    )
-                                }
-                            }
-                        ) {
-                            Icon(
-                                imageVector = if (isNotificationsSelected) Icons.Filled.Notifications else Icons.Outlined.Notifications,
-                                contentDescription = stringResource(R.string.notifications)
-                            )
-                        }
-                    },
-                    label = {}
-                )
-                NavigationBarItem(
-                    selected = false,
-                    onClick = onNavigateToSearch,
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Default.Search,
-                            contentDescription = stringResource(R.string.search)
-                        )
-                    },
-                    label = {}
-                )
-                NavigationBarItem(
-                    selected = false,
-                    onClick = onNavigateToInbox,
-                    icon = {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Send,
-                            contentDescription = stringResource(R.string.inbox)
-                        )
-                    },
-                    label = {}
-                )
-                NavigationBarItem(
-                    selected = false,
-                    onClick = { onNavigateToProfile("me") },
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Default.Person,
-                            contentDescription = stringResource(R.string.profile)
-                        )
-                    },
-                    label = {}
-                )
-            }
+        NavigationBar(
+            containerColor = MaterialTheme.colorScheme.background,
+            modifier = Modifier.align(Alignment.BottomCenter)
+                .graphicsLayer { translationY = navBarTranslationY * size.height }
+        ) {
+            NavigationBarItem(selected = isFeedSelected, onClick = {
+                navController.navigate(HomeDestinations.Feed) {
+                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                    launchSingleTop = true; restoreState = true } },
+                icon = { Icon(if (isFeedSelected) Icons.Filled.Home else Icons.Outlined.Home,
+                    contentDescription = stringResource(R.string.home)) }, label = {})
+            NavigationBarItem(selected = false, onClick = onNavigateToSearch,
+                icon = { Icon(Icons.Default.Search, contentDescription = stringResource(R.string.search)) }, label = {})
+            NavigationBarItem(selected = false, onClick = onNavigateToSyra,
+                icon = { Icon(Icons.Default.AutoAwesome, contentDescription = "Syra") }, label = {})
+            NavigationBarItem(selected = isNotificationsSelected, onClick = {
+                navController.navigate(HomeDestinations.Notifications) {
+                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                    launchSingleTop = true; restoreState = true } },
+                icon = { BadgedBox(badge = { if (unreadNotificationCount > 0) Badge {
+                    Text(if (unreadNotificationCount > 99) "99+" else unreadNotificationCount.toString(),
+                        Modifier.padding(horizontal = Spacing.space4)) } }) {
+                    Icon(if (isNotificationsSelected) Icons.Filled.Notifications else Icons.Outlined.Notifications,
+                        contentDescription = stringResource(R.string.notifications)) } }, label = {})
+            NavigationBarItem(selected = false, onClick = onNavigateToInbox,
+                icon = { BadgedBox(badge = { if (unreadMessageCount > 0) Badge {
+                    Text(if (unreadMessageCount > 99) "99+" else unreadMessageCount.toString(),
+                        Modifier.padding(horizontal = Spacing.space4)) } }) {
+                    Icon(Icons.Outlined.Mail, contentDescription = stringResource(R.string.inbox)) } }, label = {})
         }
 
         UploadProgressOverlay(
@@ -527,5 +466,6 @@ fun HomeScreen(
                 .align(Alignment.TopCenter)
                 .padding(top = Sizes.Height100)
         )
+    }
     }
 }
