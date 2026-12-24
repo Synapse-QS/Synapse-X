@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -67,6 +69,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -280,7 +283,7 @@ fun HomeScreen(
                         Triple(Icons.Default.PersonAdd, R.string.drawer_follower_requests, "follower_requests"),
                         Triple(Icons.Default.PlayCircle, R.string.drawer_creator_studio, "creator_studio")
                     )
-                    items.forEach { (icon, label, key) ->
+                    for ((icon, label, key) in items) {
                         Row(Modifier.fillMaxWidth().clickable {
                             drawerScope.launch { drawerState.close() }; onDrawerNavigate(key)
                         }.padding(horizontal = 16.dp, vertical = Spacing.space12), verticalAlignment = Alignment.CenterVertically) {
@@ -295,7 +298,7 @@ fun HomeScreen(
                         Triple(Icons.Default.Settings, R.string.drawer_settings_privacy, "settings"),
                         Triple(Icons.Default.Search, R.string.drawer_help, "help")
                     )
-                    items2.forEach { (icon, label, key) ->
+                    for ((icon, label, key) in items2) {
                         Row(Modifier.fillMaxWidth().clickable {
                             drawerScope.launch { drawerState.close() }; onDrawerNavigate(key)
                         }.padding(horizontal = 16.dp, vertical = Spacing.space12), verticalAlignment = Alignment.CenterVertically) {
